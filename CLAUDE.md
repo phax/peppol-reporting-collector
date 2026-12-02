@@ -18,7 +18,7 @@ Status: design phase - no code yet. Until the first code exists, this repository
 
 * One Seat ID per deployment; sources push items (HTTP `POST /api/reporting/items` with `X-Token`, or Redis lists read with `BLPOP`).
 * Own table / collection layout `rc_source`, `rc_item`, `rc_run` on PostgreSQL, MySQL (ph-db + Flyway) or MongoDB (sync driver, replica set).
-* Reports are validated and stored with `peppol-reporting-support`; sent through the phoss AP outbound API or handed off with `LPUSH` to a Redis list.
+* Reports are validated and stored with `peppol-reporting-support`; handed over to a configurable HTTP sending API (method, URL template, headers, with or without SBDH; phoss AP is one example) or with `LPUSH` to a Redis list. No status polling: a run ends at `HANDED_OVER`, delivery is the job of the AP.
 * Schedule default day 3 of the month; the Peppol deadline is the end of day 15 (UTC); replacements only until then.
 
 ## Commits
