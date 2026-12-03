@@ -20,6 +20,9 @@ Status: design phase - no code yet. Until the first code exists, this repository
 * Own table / collection layout `rc_source`, `rc_item`, `rc_run` on PostgreSQL, MySQL (ph-db + Flyway) or MongoDB (sync driver, replica set).
 * Reports are validated and stored with `peppol-reporting-support`; handed over to a configurable HTTP sending API (method, URL template, headers, with or without SBDH; phoss AP is one example) or with `LPUSH` to a Redis list. No status polling: a run ends at `HANDED_OVER`, delivery is the job of the AP.
 * Schedule default day 3 of the month; the Peppol deadline is the end of day 15 (UTC); replacements only until then.
+* A replacement is handed over only when the previous generation is final at the AP (optional status check) or the operator confirmed it.
+* Every source must have its own report creation switched off (checklist confirmed per source).
+* Delivery in slices: slice 1 = PostgreSQL + HTTP ingest + HTTP sending; then MySQL, MongoDB, Redis ingest, Redis hand-off, telemetry (ph-telemetry).
 
 ## Commits
 
