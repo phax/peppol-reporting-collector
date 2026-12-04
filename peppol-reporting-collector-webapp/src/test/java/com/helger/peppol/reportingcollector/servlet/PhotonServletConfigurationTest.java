@@ -18,16 +18,19 @@ package com.helger.peppol.reportingcollector.servlet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 
 import org.junit.jupiter.api.Test;
 
 /**
- * Phase 0 smoke test: the ph-oton parts and Spring MVC are wired into the embedded servlet
+ * Phase 0 smoke test: the ph-oton parts are wired into the embedded servlet
  * container, and the security headers are set on every response.
  *
  * @author Philip Helger
@@ -72,7 +75,26 @@ public final class PhotonServletConfigurationTest extends AbstractWebAppTest
     assertEquals (200, aResp.statusCode ());
     assertEquals ("pong", aResp.body ());
     assertTrue (aResp.headers ().firstValue ("Content-Type").orElse ("").startsWith ("text/plain"));
-    assertTrue (aResp.headers ().firstValue ("Cache-Control").orElse ("").contains ("no-cache"));
+    // Same as phorm-uploader: no caching at all
+    assertEquals ("no-cache, no-store, must-revalidate, proxy-revalidate",
+                  aResp.headers ().firstValue ("Cache-Control").orElse (null));
+  }
+
+  @Test
+  public void testPingOnlyAnswersGet () throws Exception
+  {
+    final HttpClient aClient = createClient ();
+    for (final String sMethod : new String [] { "POST", "PUT", "DELETE", "OPTIONS" })
+    {
+      final HttpResponse <String> aResp = aClient.send (HttpRequest.newBuilder (URI.create ("http://localhost:" +
+                                                                                            getPort () +
+                                                                                            "/ping"))
+                                                                   .method (sMethod, HttpRequest.BodyPublishers.noBody ())
+                                                                   .build (),
+                                                        HttpResponse.BodyHandlers.ofString ());
+      assertNotEquals (200, aResp.statusCode (), sMethod);
+      assertNotEquals ("pong", aResp.body (), sMethod);
+    }
   }
 
   @Test

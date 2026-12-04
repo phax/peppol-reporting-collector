@@ -115,6 +115,8 @@ public class PhotonServletConfiguration
       _addServlet (aSC, "AppRootServlet", AppRootServlet.class, "");
       _addServlet (aSC, "AppErrorServlet", AppErrorServlet.class, "/error/*");
       _addServlet (aSC, "CSPReportingServlet", CSPReportingServlet.class, CSPReportingServlet.SERVLET_DEFAULT_PATH);
+      // Health check: no login required
+      _addServlet (aSC, "PingPongServlet", PingPongServlet.class, PingPongServlet.SERVLET_DEFAULT_PATH);
     };
   }
 

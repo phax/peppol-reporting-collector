@@ -62,6 +62,14 @@ public abstract class AbstractWebAppTest
   private final List <HttpClient> m_aLoggedInClients = new ArrayList <> ();
 
   /**
+   * @return The port the web application listens on.
+   */
+  protected final int getPort ()
+  {
+    return m_nPort;
+  }
+
+  /**
    * A user that is logged in cannot log in a second time. All tests share one application, so every
    * session created by {@link #login(String, String)} is logged out after the test.
    */
