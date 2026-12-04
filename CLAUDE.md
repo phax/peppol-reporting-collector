@@ -4,13 +4,14 @@
 
 peppol-reporting-collector: a Spring Boot (Java 21) application with a ph-oton UI that collects Peppol Reporting items from several Access Points of one service provider, creates TSR / EUSR once a month and hands them over for sending.
 
-Status: implementation of slice 1; phases 0 and 1 are done (see the implementation plan in the wiki).
+Status: implementation of slice 1; phases 0 to 2 are done (see the implementation plan in the wiki).
 
 ## Build
 
 * `j21 && mvn clean install` - Java 21; includes the tests and the license header check (`src/etc/license-template.txt`, used by all modules).
+* The tests need the PostgreSQL of `docker compose -f unittest-db-docker-compose.yml up -d` on host port **5433** (5432 is used by the databases of other projects); CI starts the same as a service. `TestDatabase` gives each test class its own schemas and drops them; the web app tests use the schema `collector` of that database.
 * Modules: `peppol-reporting-collector-api` (SPIs, no Spring; tests with JUnit 4 + `SPITestHelper`), `peppol-reporting-collector-webapp` (Spring Boot, ZIP layout / `PropertiesLauncher`; tests with JUnit 5 via `spring-boot-starter-test`), `peppol-reporting-collector-extension-demo` (thin jar, API as `provided`).
-* Packages below `com.helger.peppol.reportingcollector`: `config` (`CApp`, `CollectorConfig` = typed ph-config access), `servlet` (ph-oton wiring copied from phorm-uploader: `PhotonServletConfiguration`, `AppWebAppListener`, `/ping` as `PingPongServlet`) `startup` (startup check runner), `ui.pub` / `ui.secure`.
+* Packages below `com.helger.peppol.reportingcollector`: `config` (`CApp`, `CollectorConfig` = typed ph-config access), `servlet` (ph-oton wiring copied from phorm-uploader: `PhotonServletConfiguration`, `AppWebAppListener`, `/ping` as `PingPongServlet`), `startup` (startup check runner, built-in checks), `domain` (source, item, run), `db` (store interfaces, `CollectorDBManager`) and `db.jdbc` (ph-db + Flyway, scripts in `db/collector-<dbtype>/`, report storage set-up), `ui.pub` / `ui.secure`.
 * The build version is `CCollectorVersion.BUILD_VERSION` / `BUILD_TIMESTAMP` (API module, Maven-filtered `peppol-reporting-collector-version.properties`, as `CPhossAPVersion`); use it wherever the application names its version (log, UI, OpenAPI, telemetry, User-Agent).
 * The UI is English only: plain strings, no text enums.
 * ph-oton servlets are registered by class, never as Spring beans; `/ping` and `/ready` are ph-oton servlets as in phorm-uploader and must behave identically to them; the ingest API is a Spring MVC controller.

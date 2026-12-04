@@ -17,9 +17,10 @@ Status: in development, not yet released. Architecture, decisions (ADRs), data m
 
 # Building and running
 
-Building requires Java 21 and Maven:
+Building requires Java 21, Maven and Docker (the tests run against PostgreSQL):
 
 ```
+docker compose -f unittest-db-docker-compose.yml up -d
 mvn clean install
 java -jar peppol-reporting-collector-webapp/target/peppol-reporting-collector-webapp-<version>.jar
 ```
