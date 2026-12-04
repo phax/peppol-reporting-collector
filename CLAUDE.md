@@ -11,6 +11,7 @@ Status: implementation of slice 1; phases 0 and 1 are done (see the implementati
 * `j21 && mvn clean install` - Java 21; includes the tests and the license header check (`src/etc/license-template.txt`, used by all modules).
 * Modules: `peppol-reporting-collector-api` (SPIs, no Spring; tests with JUnit 4 + `SPITestHelper`), `peppol-reporting-collector-webapp` (Spring Boot, ZIP layout / `PropertiesLauncher`; tests with JUnit 5 via `spring-boot-starter-test`), `peppol-reporting-collector-extension-demo` (thin jar, API as `provided`).
 * Packages below `com.helger.peppol.reportingcollector`: `config` (`CApp`, `CollectorConfig` = typed ph-config access), `servlet` (ph-oton wiring copied from phorm-uploader: `PhotonServletConfiguration`, `AppWebAppListener`), `api` (Spring MVC controllers, e.g. `/ping`), `startup` (startup check runner), `ui.pub` / `ui.secure`.
+* The build version is `CCollectorVersion.BUILD_VERSION` / `BUILD_TIMESTAMP` (API module, Maven-filtered `peppol-reporting-collector-version.properties`, as `CPhossAPVersion`); use it wherever the application names its version (log, UI, OpenAPI, telemetry, User-Agent).
 * The UI is English only: plain strings, no text enums.
 * ph-oton servlets are registered by class, never as Spring beans; REST endpoints are Spring MVC controllers.
 * Dependencies whose needed implementation is not released yet are used as `-SNAPSHOT` (owner decision; e.g. peppol-reporting 5.0.1-SNAPSHOT, peppol-ap-support 3.0.0-SNAPSHOT); they are added when a phase first uses them (phase 4).

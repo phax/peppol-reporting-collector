@@ -21,6 +21,7 @@ import org.jspecify.annotations.NonNull;
 import com.helger.annotation.Nonempty;
 import com.helger.html.hc.html.textlevel.HCA;
 import com.helger.html.hc.impl.HCNodeList;
+import com.helger.peppol.reportingcollector.api.CCollectorVersion;
 import com.helger.peppol.reportingcollector.config.CApp;
 import com.helger.peppol.reportingcollector.ui.AbstractAppWebPage;
 import com.helger.photon.security.mgr.PhotonSecurityManager;
@@ -55,5 +56,6 @@ public final class PageSecureStart extends AbstractAppWebPage
                                                                                        .addChild ("."));
     }
     aNodeList.addChild (p ("Welcome to the Peppol Reporting Collector."));
+    aNodeList.addChild (p ("Version " + CCollectorVersion.BUILD_VERSION + ", built " + CCollectorVersion.BUILD_TIMESTAMP));
   }
 }

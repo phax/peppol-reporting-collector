@@ -25,6 +25,7 @@ import com.helger.base.debug.GlobalDebug;
 import com.helger.base.string.StringHelper;
 import com.helger.html.hc.config.HCSettings;
 import com.helger.http.EHttpReferrerPolicy;
+import com.helger.peppol.reportingcollector.api.CCollectorVersion;
 import com.helger.peppol.reportingcollector.config.CApp;
 import com.helger.peppol.reportingcollector.config.CollectorConfig;
 import com.helger.peppol.reportingcollector.startup.CollectorStartupCheckRunner;
@@ -234,6 +235,12 @@ public final class AppWebAppListener extends WebAppListenerBootstrap
   @Override
   protected void initManagers ()
   {
+    LOGGER.info ("This is peppol-reporting-collector " +
+                 CCollectorVersion.BUILD_VERSION +
+                 " (built " +
+                 CCollectorVersion.BUILD_TIMESTAMP +
+                 ")");
+
     // Built-in checks and the checks of the extensions (ADR 0016); an error stops the start
     CollectorStartupCheckRunner.performAllChecksOrThrow ();
   }

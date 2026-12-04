@@ -30,6 +30,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
+import com.helger.peppol.reportingcollector.api.CCollectorVersion;
 import com.helger.peppol.reportingcollector.config.CApp;
 import com.helger.peppol.reportingcollector.ui.secure.CMenuSecure;
 import com.helger.photon.core.appid.CApplicationID;
@@ -196,6 +197,8 @@ public final class SecureAccessTest extends AbstractWebAppTest
     final HttpResponse <String> aStart = get (aClient, "/secure");
     assertTrue (aStart.body ().contains (LOGGED_IN_TEXT));
     assertTrue (aStart.body ().contains ("Administration"));
+    // The version of the build is shown
+    assertTrue (aStart.body ().contains ("Version " + CCollectorVersion.BUILD_VERSION));
     // The default password is still in use in this test
     assertTrue (aStart.body ().contains ("default password"));
 
