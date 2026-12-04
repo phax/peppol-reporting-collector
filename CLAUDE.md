@@ -13,7 +13,7 @@ Status: implementation of slice 1; phases 0 and 1 are done (see the implementati
 * Packages below `com.helger.peppol.reportingcollector`: `config` (`CApp`, `CollectorConfig` = typed ph-config access), `servlet` (ph-oton wiring copied from phorm-uploader: `PhotonServletConfiguration`, `AppWebAppListener`), `api` (Spring MVC controllers, e.g. `/ping`), `startup` (startup check runner), `ui.pub` / `ui.secure`.
 * The UI is English only: plain strings, no text enums.
 * ph-oton servlets are registered by class, never as Spring beans; REST endpoints are Spring MVC controllers.
-* Peppol libraries in unreleased versions (peppol-reporting 5.0.1, peppol-ap-support 3.0.0) are added only from the phase that needs them (phase 4).
+* Dependencies whose needed implementation is not released yet are used as `-SNAPSHOT` (owner decision; e.g. peppol-reporting 5.0.1-SNAPSHOT, peppol-ap-support 3.0.0-SNAPSHOT); they are added when a phase first uses them (phase 4).
 
 ## Wiki
 
