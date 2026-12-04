@@ -31,6 +31,18 @@ jobs:
     runs-on: ubuntu-latest
     name: Java 21 build
 
+    # The same database as unittest-db-docker-compose.yml
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: peppol-collector
+          POSTGRES_USER: peppol
+          POSTGRES_PASSWORD: peppol
+        ports:
+          - 5433:5432
+        options: --health-cmd "pg_isready -U peppol -d peppol-collector" --health-interval 10s --health-timeout 5s --health-retries 10
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v7

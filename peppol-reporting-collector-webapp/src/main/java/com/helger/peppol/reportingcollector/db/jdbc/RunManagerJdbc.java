@@ -1,0 +1,281 @@
+/*
+ * Copyright (C) 2026 Philip Helger (www.helger.com)
+ * philip[at]helger[dot]com
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.helger.peppol.reportingcollector.db.jdbc;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.YearMonth;
+import java.util.Set;
+import java.util.function.Supplier;
+
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+
+import com.helger.annotation.Nonempty;
+import com.helger.annotation.style.ReturnsMutableCopy;
+import com.helger.base.enforce.ValueEnforcer;
+import com.helger.base.state.EChange;
+import com.helger.collection.commons.CommonsArrayList;
+import com.helger.collection.commons.ICommonsList;
+import com.helger.db.api.EDatabaseSystemType;
+import com.helger.db.jdbc.callback.ConstantPreparedStatementDataProvider;
+import com.helger.db.jdbc.executor.DBExecutor;
+import com.helger.db.jdbc.executor.DBResultRow;
+import com.helger.peppol.reportingcollector.api.spi.EReportDeliveryStatus;
+import com.helger.peppol.reportingcollector.db.IRunManager;
+import com.helger.peppol.reportingcollector.domain.CollectorRun;
+import com.helger.peppol.reportingcollector.domain.ERunState;
+import com.helger.peppol.reportingsupport.EPeppolReportType;
+
+/**
+ * JDBC implementation of {@link IRunManager}. The lease claim is a conditional
+ * <code>UPDATE</code>: of several instances that try to claim the same run, exactly one gets one
+ * affected row (ADR 0010).
+ *
+ * @author Philip Helger
+ */
+public class RunManagerJdbc extends AbstractCollectorJdbcManager implements IRunManager
+{
+  /** The maximum number of candidates read per claim */
+  private static final int CLAIM_CANDIDATES = 10;
+  private static final String COLS = "id, period_year, period_month, report_type, generation, state, sending_profile, hold, item_count, items_until_dt," +
+                                     " report_id, sending_report_id, delivery_status, delivery_status_raw, delivery_status_dt, release_confirmed_by, sbdh_instance_id," +
+                                     " lease_owner, lease_until, attempt_count, next_attempt_dt, last_error, created_dt, submitted_dt, completed_dt, created_by";
+
+  private final String m_sTableName;
+  private final String m_sCreateSQL;
+
+  public RunManagerJdbc (@NonNull final Supplier <? extends DBExecutor> aDBExecSupplier,
+                         @NonNull final String sTableNamePrefix,
+                         @NonNull final Clock aClock,
+                         @NonNull final EDatabaseSystemType eDBType)
+  {
+    super (aDBExecSupplier, sTableNamePrefix, aClock);
+    ValueEnforcer.notNull (eDBType, "DBType");
+    m_sTableName = getTableName ("rc_run");
+    final String sInsert = "INSERT INTO " +
+                           m_sTableName +
+                           " (period_year, period_month, report_type, generation, state, hold, attempt_count, created_dt, created_by)" +
+                           " VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)";
+    m_sCreateSQL = switch (eDBType)
+    {
+      // 1 affected row = created, 0 = exists already
+      case POSTGRESQL -> sInsert + " ON CONFLICT (period_year, period_month, report_type, generation) DO NOTHING";
+      default -> throw new IllegalArgumentException ("The database type " +
+                                                     eDBType.getID () +
+                                                     " is not supported for runs");
+    };
+  }
+
+  @NonNull
+  private static CollectorRun _toRun (@NonNull final DBResultRow aRow)
+  {
+    return CollectorRun.builder ()
+                       .id (aRow.getAsLong (0))
+                       .period (YearMonth.of (aRow.getAsInt (1), aRow.getAsInt (2)))
+                       .reportType (EPeppolReportType.getFromIDOrNull (aRow.getAsString (3)))
+                       .generation (aRow.getAsInt (4))
+                       .state (ERunState.getFromIDOrNull (aRow.getAsString (5)))
+                       .sendingProfile (aRow.getAsString (6))
+                       .hold (aRow.getAsBoolean (7))
+                       .itemCount (aRow.getAsIntObj (8))
+                       .itemsUntilDT (fromDB (aRow.getAsLocalDateTime (9)))
+                       .reportID (aRow.getAsString (10))
+                       .sendingReportID (aRow.getAsString (11))
+                       .deliveryStatus (EReportDeliveryStatus.getFromIDOrNull (aRow.getAsString (12)))
+                       .deliveryStatusRaw (aRow.getAsString (13))
+                       .deliveryStatusDT (fromDB (aRow.getAsLocalDateTime (14)))
+                       .releaseConfirmedBy (aRow.getAsString (15))
+                       .sbdhInstanceID (aRow.getAsString (16))
+                       .leaseOwner (aRow.getAsString (17))
+                       .leaseUntil (fromDB (aRow.getAsLocalDateTime (18)))
+                       .attemptCount (aRow.getAsInt (19))
+                       .nextAttemptDT (fromDB (aRow.getAsLocalDateTime (20)))
+                       .lastError (aRow.getAsString (21))
+                       .createdDT (fromDB (aRow.getAsLocalDateTime (22)))
+                       .submittedDT (fromDB (aRow.getAsLocalDateTime (23)))
+                       .completedDT (fromDB (aRow.getAsLocalDateTime (24)))
+                       .createdBy (aRow.getAsString (25))
+                       .build ();
+  }
+
+  @NonNull
+  @ReturnsMutableCopy
+  private ICommonsList <CollectorRun> _query (@NonNull final String sWhereAndOrder, @NonNull final Object... aParams)
+  {
+    final ICommonsList <DBResultRow> aRows = newExecutor ().queryAll ("SELECT " +
+                                                                      COLS +
+                                                                      " FROM " +
+                                                                      m_sTableName +
+                                                                      " " +
+                                                                      sWhereAndOrder,
+                                                                      new ConstantPreparedStatementDataProvider (aParams));
+    final ICommonsList <CollectorRun> ret = new CommonsArrayList <> ();
+    if (aRows != null)
+      for (final DBResultRow aRow : aRows)
+        ret.add (_toRun (aRow));
+    return ret;
+  }
+
+  @NonNull
+  private static String _getPlaceholders (final int nCount)
+  {
+    final StringBuilder aSB = new StringBuilder ();
+    for (int i = 0; i < nCount; ++i)
+      aSB.append (i == 0 ? "?" : ", ?");
+    return aSB.toString ();
+  }
+
+  @NonNull
+  public EChange createRunIfAbsent (@NonNull final YearMonth aPeriod,
+                                    @NonNull final EPeppolReportType eReportType,
+                                    final int nGeneration,
+                                    final boolean bHold,
+                                    @NonNull @Nonempty final String sCreatedBy)
+  {
+    ValueEnforcer.notNull (aPeriod, "Period");
+    ValueEnforcer.notNull (eReportType, "ReportType");
+    ValueEnforcer.isGT0 (nGeneration, "Generation");
+    ValueEnforcer.notEmpty (sCreatedBy, "CreatedBy");
+    ValueEnforcer.isTrue (sCreatedBy.length () <= CollectorRun.MAX_LEN_CREATED_BY,
+                          () -> "CreatedBy is longer than " + CollectorRun.MAX_LEN_CREATED_BY + " characters");
+
+    final long nCreated = newExecutor ().insertOrUpdateOrDelete (m_sCreateSQL,
+                                                                 new ConstantPreparedStatementDataProvider (Integer.valueOf (aPeriod.getYear ()),
+                                                                                                            Integer.valueOf (aPeriod.getMonthValue ()),
+                                                                                                            eReportType.getID (),
+                                                                                                            Integer.valueOf (nGeneration),
+                                                                                                            ERunState.PLANNED.getID (),
+                                                                                                            Boolean.valueOf (bHold),
+                                                                                                            toDB (now ()),
+                                                                                                            sCreatedBy));
+    return EChange.valueOf (nCreated == 1);
+  }
+
+  @Nullable
+  public CollectorRun getRunOfID (final long nID)
+  {
+    return _query ("WHERE id=?", Long.valueOf (nID)).getFirstOrNull ();
+  }
+
+  @Nullable
+  public CollectorRun getRun (@NonNull final YearMonth aPeriod,
+                              @NonNull final EPeppolReportType eReportType,
+                              final int nGeneration)
+  {
+    ValueEnforcer.notNull (aPeriod, "Period");
+    ValueEnforcer.notNull (eReportType, "ReportType");
+    return _query ("WHERE period_year=? AND period_month=? AND report_type=? AND generation=?",
+                   Integer.valueOf (aPeriod.getYear ()),
+                   Integer.valueOf (aPeriod.getMonthValue ()),
+                   eReportType.getID (),
+                   Integer.valueOf (nGeneration)).getFirstOrNull ();
+  }
+
+  @NonNull
+  @ReturnsMutableCopy
+  public ICommonsList <CollectorRun> getAllRunsOfPeriod (@NonNull final YearMonth aPeriod)
+  {
+    ValueEnforcer.notNull (aPeriod, "Period");
+    return _query ("WHERE period_year=? AND period_month=? ORDER BY report_type, generation",
+                   Integer.valueOf (aPeriod.getYear ()),
+                   Integer.valueOf (aPeriod.getMonthValue ()));
+  }
+
+  @Nullable
+  public CollectorRun claimNextDueRun (@NonNull @Nonempty final String sLeaseOwner,
+                                       @NonNull final Duration aLeaseDuration,
+                                       @NonNull @Nonempty final Set <ERunState> aStates)
+  {
+    ValueEnforcer.notEmpty (sLeaseOwner, "LeaseOwner");
+    ValueEnforcer.notNull (aLeaseDuration, "LeaseDuration");
+    ValueEnforcer.isTrue (aLeaseDuration.isPositive (), "LeaseDuration must be positive");
+    ValueEnforcer.notEmptyNoNullValue (aStates, "States");
+
+    final OffsetDateTime aNow = now ();
+    final String sDueCondition = "state IN (" +
+                                 _getPlaceholders (aStates.size ()) +
+                                 ") AND (lease_until IS NULL OR lease_until < ?) AND (next_attempt_dt IS NULL OR next_attempt_dt <= ?)";
+    final ICommonsList <Object> aDueParams = new CommonsArrayList <> ();
+    // Stable order of the states, so that the statement text is reused
+    for (final ERunState eState : ERunState.values ())
+      if (aStates.contains (eState))
+        aDueParams.add (eState.getID ());
+    aDueParams.add (toDB (aNow));
+    aDueParams.add (toDB (aNow));
+
+    final DBExecutor aExecutor = newExecutor ();
+    final ICommonsList <DBResultRow> aCandidates = aExecutor.queryAll ("SELECT id FROM " +
+                                                                       m_sTableName +
+                                                                       " WHERE " +
+                                                                       sDueCondition +
+                                                                       " ORDER BY id LIMIT " +
+                                                                       CLAIM_CANDIDATES,
+                                                                       new ConstantPreparedStatementDataProvider (aDueParams.toArray ()));
+    if (aCandidates != null)
+      for (final DBResultRow aCandidate : aCandidates)
+      {
+        final Long aID = Long.valueOf (aCandidate.getAsLong (0));
+        // Repeat the due condition: another instance may have claimed the run in between
+        final ICommonsList <Object> aParams = new CommonsArrayList <> ();
+        aParams.add (sLeaseOwner);
+        aParams.add (toDB (aNow.plus (aLeaseDuration)));
+        aParams.add (aID);
+        aParams.addAll (aDueParams);
+        final long nUpdated = aExecutor.insertOrUpdateOrDelete ("UPDATE " +
+                                                                m_sTableName +
+                                                                " SET lease_owner=?, lease_until=? WHERE id=? AND " +
+                                                                sDueCondition,
+                                                                new ConstantPreparedStatementDataProvider (aParams.toArray ()));
+        if (nUpdated == 1)
+          return getRunOfID (aID.longValue ());
+      }
+    return null;
+  }
+
+  @NonNull
+  public EChange extendLease (final long nID,
+                              @NonNull @Nonempty final String sLeaseOwner,
+                              @NonNull final Duration aLeaseDuration)
+  {
+    ValueEnforcer.notEmpty (sLeaseOwner, "LeaseOwner");
+    ValueEnforcer.notNull (aLeaseDuration, "LeaseDuration");
+    ValueEnforcer.isTrue (aLeaseDuration.isPositive (), "LeaseDuration must be positive");
+
+    final long nUpdated = newExecutor ().insertOrUpdateOrDelete ("UPDATE " +
+                                                                 m_sTableName +
+                                                                 " SET lease_until=? WHERE id=? AND lease_owner=?",
+                                                                 new ConstantPreparedStatementDataProvider (toDB (now ().plus (aLeaseDuration)),
+                                                                                                            Long.valueOf (nID),
+                                                                                                            sLeaseOwner));
+    return EChange.valueOf (nUpdated == 1);
+  }
+
+  @NonNull
+  public EChange releaseLease (final long nID, @NonNull @Nonempty final String sLeaseOwner)
+  {
+    ValueEnforcer.notEmpty (sLeaseOwner, "LeaseOwner");
+
+    final long nUpdated = newExecutor ().insertOrUpdateOrDelete ("UPDATE " +
+                                                                 m_sTableName +
+                                                                 " SET lease_owner=NULL, lease_until=NULL WHERE id=? AND lease_owner=?",
+                                                                 new ConstantPreparedStatementDataProvider (Long.valueOf (nID),
+                                                                                                            sLeaseOwner));
+    return EChange.valueOf (nUpdated == 1);
+  }
+}

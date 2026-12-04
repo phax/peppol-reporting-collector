@@ -1,0 +1,38 @@
+#
+# Copyright (C) 2026 Philip Helger (www.helger.com)
+# philip[at]helger[dot]com
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#         http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+#
+
+# Databases for the tests (Q10: Docker Compose like peppol-reporting, no Testcontainers)
+#   docker compose -f unittest-db-docker-compose.yml up -d
+# PostgreSQL listens on the host port 5433, so that it runs next to the databases of other projects.
+# MySQL, MongoDB (single-node replica set) and Redis follow with their phases.
+
+services:
+  postgres:
+    image: postgres:18
+    restart: always
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_DB: peppol-collector
+      POSTGRES_USER: peppol
+      POSTGRES_PASSWORD: peppol
+    volumes:
+      - pgdata:/var/lib/postgresql
+
+volumes:
+  pgdata:

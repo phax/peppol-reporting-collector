@@ -70,10 +70,18 @@
 
     <ph-commons.version>12.9.0</ph-commons.version>
     <ph-web.version>11.5.2</ph-web.version>
-    <ph-db.version>8.5.4</ph-db.version>
+    <!-- Snapshot: the version peppol-ap-support 3.0.0 is built with -->
+    <ph-db.version>8.5.5-SNAPSHOT</ph-db.version>
     <ph-oton.version>10.9.0</ph-oton.version>
     <ph-oton-bootstrap5.version>1.0.3</ph-oton-bootstrap5.version>
     <peppol-commons.version>13.4.0</peppol-commons.version>
+    <!-- Snapshots until released: 5.0.1 for the shared MongoDB client and the smaller EUSR heap,
+         3.0.0 for the result types with storage IDs and reports of 100 MB and more -->
+    <peppol-reporting.version>5.0.1-SNAPSHOT</peppol-reporting.version>
+    <peppol-ap-support.version>3.0.0-SNAPSHOT</peppol-ap-support.version>
+
+    <flyway.version>13.13.0</flyway.version>
+    <postgres.version>42.7.15</postgres.version>
   </properties>
 
   <dependencyManagement>
@@ -122,11 +130,42 @@
         <scope>import</scope>
       </dependency>
       <dependency>
+        <groupId>com.helger.peppol</groupId>
+        <artifactId>peppol-reporting-bom</artifactId>
+        <version>${peppol-reporting.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>com.helger.peppol</groupId>
+        <artifactId>peppol-ap-support-bom</artifactId>
+        <version>${peppol-ap-support.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
         <groupId>org.glassfish.jaxb</groupId>
         <artifactId>jaxb-bom</artifactId>
         <version>${jaxb-impl.version}</version>
         <type>pom</type>
         <scope>import</scope>
+      </dependency>
+
+      <!-- Database -->
+      <dependency>
+        <groupId>org.flywaydb</groupId>
+        <artifactId>flyway-core</artifactId>
+        <version>${flyway.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.flywaydb</groupId>
+        <artifactId>flyway-database-postgresql</artifactId>
+        <version>${flyway.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.postgresql</groupId>
+        <artifactId>postgresql</artifactId>
+        <version>${postgres.version}</version>
       </dependency>
 
       <!-- JUnit 4 for the modules without Spring (SPITestHelper of ph-unittest-support-ext) -->

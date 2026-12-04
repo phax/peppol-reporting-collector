@@ -28,6 +28,7 @@ import com.helger.http.EHttpReferrerPolicy;
 import com.helger.peppol.reportingcollector.api.CCollectorVersion;
 import com.helger.peppol.reportingcollector.config.CApp;
 import com.helger.peppol.reportingcollector.config.CollectorConfig;
+import com.helger.peppol.reportingcollector.db.CollectorDBManager;
 import com.helger.peppol.reportingcollector.startup.CollectorStartupCheckRunner;
 import com.helger.peppol.reportingcollector.ui.pub.MenuPublic;
 import com.helger.peppol.reportingcollector.ui.secure.MenuSecure;
@@ -243,5 +244,8 @@ public final class AppWebAppListener extends WebAppListenerBootstrap
 
     // Built-in checks and the checks of the extensions (ADR 0016); an error stops the start
     CollectorStartupCheckRunner.performAllChecksOrThrow ();
+
+    // Database: migrations, collector tables and report storage
+    CollectorDBManager.getInstance ();
   }
 }

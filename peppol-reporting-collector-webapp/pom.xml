@@ -46,6 +46,33 @@
     </dependency>
 
     <dependency>
+      <groupId>com.helger.peppol</groupId>
+      <artifactId>peppol-reporting-support</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.helger.db</groupId>
+      <artifactId>ph-db-jdbc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.helger.db</groupId>
+      <artifactId>ph-db-flyway</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-core</artifactId>
+    </dependency>
+    <!-- peppol-reporting-support has the Flyway database modules and JDBC drivers in test scope
+         only (ADR 0007) -->
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-database-postgresql</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+    </dependency>
+
+    <dependency>
       <groupId>org.glassfish.jaxb</groupId>
       <artifactId>jaxb-runtime</artifactId>
     </dependency>
