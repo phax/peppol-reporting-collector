@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Copyright (C) 2026 Philip Helger (www.helger.com)
+    philip[at]helger[dot]com
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+            http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.helger</groupId>
+    <artifactId>parent-pom</artifactId>
+    <version>3.2.0</version>
+  </parent>
+  <groupId>com.helger.peppol</groupId>
+  <artifactId>peppol-reporting-collector-parent-pom</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <name>peppol-reporting-collector-parent-pom</name>
+  <description>Peppol Reporting Collector - Parent POM</description>
+  <url>https://github.com/phax/peppol-reporting-collector</url>
+  <inceptionYear>2026</inceptionYear>
+
+  <licenses>
+    <license>
+      <name>Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+
+  <scm>
+    <connection>scm:git:https://github.com/phax/peppol-reporting-collector.git</connection>
+    <developerConnection>scm:git:https://github.com/phax/peppol-reporting-collector.git</developerConnection>
+    <url>https://github.com/phax/peppol-reporting-collector</url>
+    <tag>HEAD</tag>
+  </scm>
+
+  <organization>
+    <name>Philip Helger</name>
+    <url>https://www.helger.com</url>
+  </organization>
+
+  <developers>
+    <developer>
+      <id>philip</id>
+      <name>Philip Helger</name>
+      <email>philip(at)helger.com</email>
+      <url>https://www.helger.com</url>
+    </developer>
+  </developers>
+
+  <properties>
+    <java.version>21</java.version>
+
+    <spring-boot.version>4.2.0</spring-boot.version>
+    <jaxb-impl.version>4.0.9</jaxb-impl.version>
+
+    <ph-commons.version>12.9.0</ph-commons.version>
+    <ph-web.version>11.5.2</ph-web.version>
+    <ph-db.version>8.5.4</ph-db.version>
+    <ph-oton.version>10.9.0</ph-oton.version>
+    <ph-oton-bootstrap5.version>1.0.3</ph-oton-bootstrap5.version>
+    <peppol-commons.version>13.4.0</peppol-commons.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <!-- BOM imports -->
+      <dependency>
+        <groupId>com.helger.commons</groupId>
+        <artifactId>ph-commons-bom</artifactId>
+        <version>${ph-commons.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>com.helger.web</groupId>
+        <artifactId>ph-web-bom</artifactId>
+        <version>${ph-web.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>com.helger.db</groupId>
+        <artifactId>ph-db-bom</artifactId>
+        <version>${ph-db.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>com.helger.photon</groupId>
+        <artifactId>ph-oton-bom</artifactId>
+        <version>${ph-oton.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>com.helger.photon</groupId>
+        <artifactId>ph-oton-bootstrap5-bom</artifactId>
+        <version>${ph-oton-bootstrap5.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>com.helger.peppol</groupId>
+        <artifactId>peppol-commons-bom</artifactId>
+        <version>${peppol-commons.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.glassfish.jaxb</groupId>
+        <artifactId>jaxb-bom</artifactId>
+        <version>${jaxb-impl.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+
+      <!-- JUnit 4 for the modules without Spring (SPITestHelper of ph-unittest-support-ext) -->
+      <dependency>
+        <groupId>junit</groupId>
+        <artifactId>junit</artifactId>
+        <version>${junit4.version}</version>
+      </dependency>
+
+      <!-- Internal modules -->
+      <dependency>
+        <groupId>com.helger.peppol</groupId>
+        <artifactId>peppol-reporting-collector-api</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.helger.peppol</groupId>
+        <artifactId>peppol-reporting-collector-webapp</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <modules>
+    <module>peppol-reporting-collector-api</module>
+    <!-- Spring Boot application -->
+    <module>peppol-reporting-collector-webapp</module>
+    <!-- Example runtime extension (SPI demo, loaded via /ext) -->
+    <module>peppol-reporting-collector-extension-demo</module>
+  </modules>
+</project>

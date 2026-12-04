@@ -1,0 +1,12 @@
+.classpath
+.project
+
+*.iml
+*.pmd
+private-*.properties
+
+.claude/
+.settings/
+# Application data created when running locally (ph-oton data path)
+generated/
+target/

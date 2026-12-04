@@ -4,7 +4,16 @@
 
 peppol-reporting-collector: a Spring Boot (Java 21) application with a ph-oton UI that collects Peppol Reporting items from several Access Points of one service provider, creates TSR / EUSR once a month and hands them over for sending.
 
-Status: design phase - no code yet. Until the first code exists, this repository only holds `README.md`, `LICENSE` and this file.
+Status: implementation of slice 1; phases 0 and 1 are done (see the implementation plan in the wiki).
+
+## Build
+
+* `j21 && mvn clean install` - Java 21; includes the tests and the license header check (`src/etc/license-template.txt`, used by all modules).
+* Modules: `peppol-reporting-collector-api` (SPIs, no Spring; tests with JUnit 4 + `SPITestHelper`), `peppol-reporting-collector-webapp` (Spring Boot, ZIP layout / `PropertiesLauncher`; tests with JUnit 5 via `spring-boot-starter-test`), `peppol-reporting-collector-extension-demo` (thin jar, API as `provided`).
+* Packages below `com.helger.peppol.reportingcollector`: `config` (`CApp`, `CollectorConfig` = typed ph-config access), `servlet` (ph-oton wiring copied from phorm-uploader: `PhotonServletConfiguration`, `AppWebAppListener`), `api` (Spring MVC controllers, e.g. `/ping`), `startup` (startup check runner), `ui.pub` / `ui.secure`.
+* The UI is English only: plain strings, no text enums.
+* ph-oton servlets are registered by class, never as Spring beans; REST endpoints are Spring MVC controllers.
+* Peppol libraries in unreleased versions (peppol-reporting 5.0.1, peppol-ap-support 3.0.0) are added only from the phase that needs them (phase 4).
 
 ## Wiki
 
