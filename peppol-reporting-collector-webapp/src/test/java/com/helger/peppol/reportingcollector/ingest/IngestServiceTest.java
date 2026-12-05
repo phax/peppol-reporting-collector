@@ -84,7 +84,9 @@ public final class IngestServiceTest
     s_aTestDB = new TestDatabase (Clock.systemUTC ());
     final ISourceManager aSourceMgr = s_aTestDB.getDatabase ().getSourceMgr ();
     assertNotNull (aSourceMgr.createSource (SOURCE_ID, "Ingest", SourceTokenHelper.getTokenHash (TOKEN)));
-    assertNotNull (aSourceMgr.createSource (DISABLED_SOURCE_ID, "Disabled", SourceTokenHelper.getTokenHash (DISABLED_TOKEN)));
+    assertNotNull (aSourceMgr.createSource (DISABLED_SOURCE_ID,
+                                            "Disabled",
+                                            SourceTokenHelper.getTokenHash (DISABLED_TOKEN)));
     assertTrue (aSourceMgr.updateSource (DISABLED_SOURCE_ID, "Disabled", false).isChanged ());
   }
 
@@ -118,12 +120,16 @@ public final class IngestServiceTest
 
   private static IngestService _createService ()
   {
-    return new IngestService (s_aTestDB.getDatabase ().getSourceMgr (), s_aTestDB.getDatabase ().getItemMgr (), SEAT_ID);
+    return new IngestService (s_aTestDB.getDatabase ().getSourceMgr (),
+                              s_aTestDB.getDatabase ().getItemMgr (),
+                              SEAT_ID);
   }
 
   private static String _envelope (final String sSourceID, final PeppolReportingItemWithID... aItems)
   {
-    return PeppolReportingEnvelopeJsonHelper.toJsonString (new PeppolReportingEnvelope (SEAT_ID, sSourceID, List.of (aItems)));
+    return PeppolReportingEnvelopeJsonHelper.toJsonString (new PeppolReportingEnvelope (SEAT_ID,
+                                                                                        sSourceID,
+                                                                                        List.of (aItems)));
   }
 
   private static PeppolReportingItemWithID _item (final String sItemID, final OffsetDateTime aExchangeDT)
@@ -158,9 +164,9 @@ public final class IngestServiceTest
   private static String _envelopeWithItemField (final String sItemID, final String sField, final String sValue)
   {
     final IJsonObject aJson = PeppolReportingEnvelopeJsonHelper.toJson (new PeppolReportingEnvelope (SEAT_ID,
-                                                                                                    SOURCE_ID,
-                                                                                                    List.of (_item (sItemID,
-                                                                                                                    EXCHANGE_DT))));
+                                                                                                     SOURCE_ID,
+                                                                                                     List.of (_item (sItemID,
+                                                                                                                     EXCHANGE_DT))));
     aJson.getAsArray (PeppolReportingEnvelopeJsonHelper.JSON_DATA)
          .getObjectAtIndex (0)
          .getAsObject (PeppolReportingEnvelopeJsonHelper.JSON_ITEM)
@@ -174,8 +180,12 @@ public final class IngestServiceTest
     final IngestService aService = _createService ();
     final IItemManager aItemMgr = s_aTestDB.getDatabase ().getItemMgr ();
 
-    _assertAccepted (aService.ingest (TOKEN, _envelope (SOURCE_ID, _item ("a1", EXCHANGE_DT), _item ("a2", EXCHANGE_DT.plusHours (1)))), 2, 0);
-    assertEquals (EXCHANGE_DT.plusHours (1), s_aTestDB.getDatabase ().getSourceMgr ().getSourceOfID (SOURCE_ID).getLastExchangeDT ());
+    _assertAccepted (aService.ingest (TOKEN,
+                                      _envelope (SOURCE_ID,
+                                                 _item ("a1", EXCHANGE_DT),
+                                                 _item ("a2", EXCHANGE_DT.plusHours (1)))), 2, 0);
+    assertEquals (EXCHANGE_DT.plusHours (1),
+                  s_aTestDB.getDatabase ().getSourceMgr ().getSourceOfID (SOURCE_ID).getLastExchangeDT ());
     assertNotNull (s_aTestDB.getDatabase ().getSourceMgr ().getSourceOfID (SOURCE_ID).getLastSubmissionDT ());
 
     // Identical retry of a1, a2 with different content, a3 new
@@ -183,9 +193,7 @@ public final class IngestServiceTest
                                       _envelope (SOURCE_ID,
                                                  _item ("a1", EXCHANGE_DT),
                                                  _item ("a2", EXCHANGE_DT.plusDays (1)),
-                                                 _item ("a3", EXCHANGE_DT))),
-                     1,
-                     2);
+                                                 _item ("a3", EXCHANGE_DT))), 1, 2);
     assertTrue (_hasWarning ("sent the item 'a1' again - identical content"));
     assertTrue (_hasWarning ("sent the item 'a2' again with different content in the fields exchangedt - the first stored version is kept"));
 
@@ -216,14 +224,14 @@ public final class IngestServiceTest
     _assertAccepted (aService.ingest (TOKEN,
                                       _envelope (SOURCE_ID,
                                                  new PeppolReportingItemWithID ("s1", aIneligible),
-                                                 _item ("s2", EXCHANGE_DT))),
-                     1,
-                     0);
+                                                 _item ("s2", EXCHANGE_DT))), 1, 0);
     assertEquals (nBefore + 1, s_aTestDB.getDatabase ().getItemMgr ().getItemCount (SOURCE_ID));
     assertTrue (_hasWarning ("Skipping the item 's1' of source '" + SOURCE_ID + "'"));
 
     // Only ineligible items: accepted with nothing stored
-    _assertAccepted (aService.ingest (TOKEN, _envelope (SOURCE_ID, new PeppolReportingItemWithID ("s3", aIneligible))), 0, 0);
+    _assertAccepted (aService.ingest (TOKEN, _envelope (SOURCE_ID, new PeppolReportingItemWithID ("s3", aIneligible))),
+                     0,
+                     0);
   }
 
   @Test
@@ -239,7 +247,9 @@ public final class IngestServiceTest
                   IngestResult.ERROR_INVALID_TOKEN);
 
     // The token of one source cannot submit for another
-    _assertError (aService.ingest (TOKEN, _envelope (DISABLED_SOURCE_ID, _item ("t1", EXCHANGE_DT))), 403, "does not belong");
+    _assertError (aService.ingest (TOKEN, _envelope (DISABLED_SOURCE_ID, _item ("t1", EXCHANGE_DT))),
+                  403,
+                  "does not belong");
     assertEquals (0, s_aTestDB.getDatabase ().getItemMgr ().getItemCount (DISABLED_SOURCE_ID));
   }
 
@@ -249,16 +259,23 @@ public final class IngestServiceTest
     final IngestService aService = _createService ();
     _assertError (aService.ingest (TOKEN, "not json"), 400, "not a JSON object");
     _assertError (aService.ingest (TOKEN, "[1]"), 400, "not a JSON object");
-    _assertError (aService.ingest (TOKEN, "{\"version\":2,\"seatid\":\"" + SEAT_ID + "\",\"sourceid\":\"" + SOURCE_ID + "\",\"data\":[]}"),
-                  400,
-                  "version 2");
+    _assertError (aService.ingest (TOKEN,
+                                   "{\"version\":2,\"seatid\":\"" +
+                                          SEAT_ID +
+                                          "\",\"sourceid\":\"" +
+                                          SOURCE_ID +
+                                          "\",\"data\":[]}"), 400, "version 2");
     _assertError (aService.ingest (TOKEN, "{\"version\":1,\"sourceid\":\"" + SOURCE_ID + "\"}"), 400, "seatid");
-    _assertError (aService.ingest (TOKEN, "{\"version\":1,\"seatid\":\"POP999999\",\"sourceid\":\"" + SOURCE_ID + "\",\"data\":[]}"),
-                  400,
-                  "is not the Seat ID");
-    _assertError (aService.ingest (TOKEN, "{\"version\":1,\"seatid\":\"" + SEAT_ID + "\",\"sourceid\":\"" + SOURCE_ID + "\",\"data\":[]}"),
-                  400,
-                  "non-empty array");
+    _assertError (aService.ingest (TOKEN,
+                                   "{\"version\":1,\"seatid\":\"POP999999\",\"sourceid\":\"" +
+                                          SOURCE_ID +
+                                          "\",\"data\":[]}"), 400, "is not the Seat ID");
+    _assertError (aService.ingest (TOKEN,
+                                   "{\"version\":1,\"seatid\":\"" +
+                                          SEAT_ID +
+                                          "\",\"sourceid\":\"" +
+                                          SOURCE_ID +
+                                          "\",\"data\":[]}"), 400, "non-empty array");
 
     // Item IDs must be unique within the envelope (limit of PeppolReportingEnvelope)
     final String sItem = PeppolReportingEnvelopeJsonHelper.toJson (_item ("d1", EXCHANGE_DT)).getAsJsonString ();
@@ -271,9 +288,7 @@ public final class IngestServiceTest
                                           sItem +
                                           "," +
                                           sItem +
-                                          "]}"),
-                  400,
-                  "more than once");
+                                          "]}"), 400, "more than once");
     assertTrue (s_aTestDB.getDatabase ().getItemMgr ().getAllItems (SOURCE_ID, List.of ("d1")).isEmpty ());
   }
 
@@ -290,7 +305,8 @@ public final class IngestServiceTest
                                                             .c2ID ("POP000999")
                                                             .c3ID ("PDE000001")
                                                             .docTypeIDScheme ("busdox-docid-qns")
-                                                            .docTypeIDValue (TestItems.createItem (EXCHANGE_DT).getDocTypeIDValue ())
+                                                            .docTypeIDValue (TestItems.createItem (EXCHANGE_DT)
+                                                                                      .getDocTypeIDValue ())
                                                             .processIDScheme ("cenbii-procid-ubl")
                                                             .processIDValue ("urn:fdc:peppol.eu:2017:poacc:billing:01:1.0")
                                                             .transportProtocol ("peppol-transport-as4-v2_0")
@@ -298,7 +314,9 @@ public final class IngestServiceTest
                                                             .endUserID ("9915:enduser")
                                                             .build ();
     IngestResult aResult = aService.ingest (TOKEN,
-                                            _envelope (SOURCE_ID, _item ("r1", EXCHANGE_DT), new PeppolReportingItemWithID ("r2", aForeign)));
+                                            _envelope (SOURCE_ID,
+                                                       _item ("r1", EXCHANGE_DT),
+                                                       new PeppolReportingItemWithID ("r2", aForeign)));
     assertEquals (400, aResult.getStatusCode ());
     PeppolReportingSubmissionResponse aResponse = _response (aResult);
     assertEquals (0, aResponse.getAcceptedCount ());
@@ -340,7 +358,8 @@ public final class IngestServiceTest
         throw new UnsupportedOperationException ();
       }
 
-      public ICommonsMap <String, CollectorItem> getAllItems (final String sSourceID, final Collection <String> aItemIDs)
+      public ICommonsMap <String, CollectorItem> getAllItems (final String sSourceID,
+                                                              final Collection <String> aItemIDs)
       {
         throw new UnsupportedOperationException ();
       }
@@ -370,7 +389,8 @@ public final class IngestServiceTest
     final PeppolReportingItem aItem = TestItems.createItem (EXCHANGE_DT);
     assertTrue (IngestService.getDifferingFieldNames (aItem, aItem).isEmpty ());
     // Stored with millisecond precision
-    assertTrue (IngestService.getDifferingFieldNames (aItem, TestItems.createItem (EXCHANGE_DT.plusNanos (999))).isEmpty ());
+    assertTrue (IngestService.getDifferingFieldNames (aItem, TestItems.createItem (EXCHANGE_DT.plusNanos (999)))
+                             .isEmpty ());
     // Same instant in another offset
     assertTrue (IngestService.getDifferingFieldNames (aItem,
                                                       TestItems.createItem (EXCHANGE_DT.withOffsetSameInstant (ZoneOffset.ofHours (2))))

@@ -87,7 +87,8 @@ public final class SourceManagerJdbcTest
   @Test
   public void testUpdates () throws Exception
   {
-    final MutableClock aClock = new MutableClock (OffsetDateTime.of (2026, 12, 1, 8, 0, 0, 0, ZoneOffset.UTC).toInstant ());
+    final MutableClock aClock = new MutableClock (OffsetDateTime.of (2026, 12, 1, 8, 0, 0, 0, ZoneOffset.UTC)
+                                                                .toInstant ());
     try (final TestDatabase aTestDB = new TestDatabase (aClock))
     {
       final ISourceManager aMgr = aTestDB.getDatabase ().getSourceMgr ();

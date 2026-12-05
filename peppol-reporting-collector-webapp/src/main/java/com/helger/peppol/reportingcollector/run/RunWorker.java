@@ -89,8 +89,8 @@ public final class RunWorker
   /**
    * @param nAttemptCount
    *        The number of failed attempts before this failure. Must be &ge; 0.
-   * @return The delay until the next attempt: 1 minute, doubled with every failed attempt, at most 1
-   *         hour. Never <code>null</code>.
+   * @return The delay until the next attempt: 1 minute, doubled with every failed attempt, at most
+   *         1 hour. Never <code>null</code>.
    */
   @NonNull
   @VisibleForTesting
@@ -113,7 +113,14 @@ public final class RunWorker
   private void _stepFailed (@NonNull final CollectorRun aRun, @NonNull final String sError)
   {
     final Duration aDelay = getRetryDelay (aRun.getAttemptCount ());
-    LOGGER.warn ("Run " + aRun.getRunID () + " (" + _getRunName (aRun) + "): " + sError + " - next attempt in " + aDelay);
+    LOGGER.warn ("Run " +
+                 aRun.getRunID () +
+                 " (" +
+                 _getRunName (aRun) +
+                 "): " +
+                 sError +
+                 " - next attempt in " +
+                 aDelay);
     if (m_aRunMgr.setStepFailed (aRun.getRunID (), m_sInstanceID, sError, aDelay).isUnchanged ())
       LOGGER.warn ("Run " + aRun.getRunID () + ": the lease was lost - the failure is not recorded");
   }
@@ -170,8 +177,7 @@ public final class RunWorker
                                    aStoringResult.getReportID (),
                                    aResult.getItemCount (),
                                    aResult.getItemsUntilDT (),
-                                   sError)
-                 .isChanged ())
+                                   sError).isChanged ())
     {
       if (eNewState == ERunState.INVALID)
         LOGGER.error ("Run " +

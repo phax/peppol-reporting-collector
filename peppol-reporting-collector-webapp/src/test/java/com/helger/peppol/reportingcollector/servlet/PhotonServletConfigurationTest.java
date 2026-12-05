@@ -30,8 +30,8 @@ import java.net.http.HttpResponse;
 import org.junit.jupiter.api.Test;
 
 /**
- * Phase 0 smoke test: the ph-oton parts are wired into the embedded servlet
- * container, and the security headers are set on every response.
+ * Phase 0 smoke test: the ph-oton parts are wired into the embedded servlet container, and the
+ * security headers are set on every response.
  *
  * @author Philip Helger
  */
@@ -89,9 +89,9 @@ public final class PhotonServletConfigurationTest extends AbstractWebAppTest
       final HttpResponse <String> aResp = aClient.send (HttpRequest.newBuilder (URI.create ("http://localhost:" +
                                                                                             getPort () +
                                                                                             "/ping"))
-                                                                   .method (sMethod, HttpRequest.BodyPublishers.noBody ())
-                                                                   .build (),
-                                                        HttpResponse.BodyHandlers.ofString ());
+                                                                   .method (sMethod,
+                                                                            HttpRequest.BodyPublishers.noBody ())
+                                                                   .build (), HttpResponse.BodyHandlers.ofString ());
       assertNotEquals (200, aResp.statusCode (), sMethod);
       assertNotEquals ("pong", aResp.body (), sMethod);
     }
@@ -101,14 +101,22 @@ public final class PhotonServletConfigurationTest extends AbstractWebAppTest
   public void testSecurityHeaders () throws Exception
   {
     final HttpClient aClient = createClient ();
-    for (final String sPath : new String [] { "/ping", "/public", "/secure", "/stream/css/default.min.css", "/does-not-exist" })
+    for (final String sPath : new String [] { "/ping",
+                                              "/public",
+                                              "/secure",
+                                              "/stream/css/default.min.css",
+                                              "/does-not-exist" })
     {
       final HttpResponse <String> aResp = get (aClient, sPath);
       assertEquals ("nosniff",
                     aResp.headers ().firstValue ("X-Content-Type-Options").orElse (null),
                     "X-Content-Type-Options of " + sPath);
-      assertEquals ("DENY", aResp.headers ().firstValue ("X-Frame-Options").orElse (null), "X-Frame-Options of " + sPath);
-      assertEquals ("same-origin", aResp.headers ().firstValue ("Referrer-Policy").orElse (null), "Referrer-Policy of " + sPath);
+      assertEquals ("DENY",
+                    aResp.headers ().firstValue ("X-Frame-Options").orElse (null),
+                    "X-Frame-Options of " + sPath);
+      assertEquals ("same-origin",
+                    aResp.headers ().firstValue ("Referrer-Policy").orElse (null),
+                    "Referrer-Policy of " + sPath);
       // Not enabled by default and never over plain HTTP
       assertNull (aResp.headers ().firstValue ("Strict-Transport-Security").orElse (null));
     }

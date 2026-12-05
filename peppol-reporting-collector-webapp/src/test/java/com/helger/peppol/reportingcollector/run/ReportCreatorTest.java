@@ -140,7 +140,9 @@ public final class ReportCreatorTest
     for (final EPeppolReportType eReportType : EPeppolReportType.values ())
     {
       final ReportCreationResult aResult = aCreator.createReport (PERIOD, eReportType);
-      assertEquals (EPeppolReportStoringState.VALID_STORED, aResult.getStoringResult ().getState (), aResult.toString ());
+      assertEquals (EPeppolReportStoringState.VALID_STORED,
+                    aResult.getStoringResult ().getState (),
+                    aResult.toString ());
       assertEquals (ITEM_COUNT, aResult.getItemCount ());
       assertEquals (NOW, aResult.getItemsUntilDT ().toInstant ());
       assertNull (aResult.getErrorText ());
@@ -167,13 +169,16 @@ public final class ReportCreatorTest
     {
       // A report is sent also without transactions
       final ReportCreationResult aResult = aCreator.createReport (PERIOD, eReportType);
-      assertEquals (EPeppolReportStoringState.VALID_STORED, aResult.getStoringResult ().getState (), aResult.toString ());
+      assertEquals (EPeppolReportStoringState.VALID_STORED,
+                    aResult.getStoringResult ().getState (),
+                    aResult.toString ());
       assertEquals (0, aResult.getItemCount ());
       assertNull (aResult.getItemsUntilDT ());
       final PeppolReportData aStored = m_aTestDB.getDatabase ()
                                                 .getReportStorage ()
                                                 .getPeppolReport (aResult.getStoringResult ().getReportID ());
-      assertEquals (eReportType == EPeppolReportType.TSR_V10 ? _getReferenceTSR (List.of ()) : _getReferenceEUSR (List.of ()),
+      assertEquals (eReportType == EPeppolReportType.TSR_V10 ? _getReferenceTSR (List.of ())
+                                                             : _getReferenceEUSR (List.of ()),
                     aStored.getReportXMLString ());
     }
   }
@@ -189,7 +194,9 @@ public final class ReportCreatorTest
     for (final EPeppolReportType eReportType : EPeppolReportType.values ())
     {
       final ReportCreationResult aResult = aCreator.createReport (PERIOD, eReportType);
-      assertEquals (EPeppolReportStoringState.INVALID_STORED, aResult.getStoringResult ().getState (), aResult.toString ());
+      assertEquals (EPeppolReportStoringState.INVALID_STORED,
+                    aResult.getStoringResult ().getState (),
+                    aResult.toString ());
       assertNotNull (aResult.getErrorText ());
       assertTrue (aResult.getErrorText ().contains ("Schematron error"), aResult.getErrorText ());
       final PeppolReportData aStored = m_aTestDB.getDatabase ()
@@ -242,7 +249,8 @@ public final class ReportCreatorTest
         throw new UnsupportedOperationException ();
       }
 
-      public ICommonsMap <String, CollectorItem> getAllItems (final String sSourceID, final Collection <String> aItemIDs)
+      public ICommonsMap <String, CollectorItem> getAllItems (final String sSourceID,
+                                                              final Collection <String> aItemIDs)
       {
         throw new UnsupportedOperationException ();
       }
@@ -260,7 +268,10 @@ public final class ReportCreatorTest
         return ESuccess.FAILURE;
       }
     };
-    final ReportCreator aCreator = new ReportCreator (aFailingItemMgr, m_aTestDB.getDatabase ().getReportStorage (), SEAT_ID);
-    assertThrows (PeppolReportingBackendException.class, () -> aCreator.createReport (PERIOD, EPeppolReportType.EUSR_V11));
+    final ReportCreator aCreator = new ReportCreator (aFailingItemMgr,
+                                                      m_aTestDB.getDatabase ().getReportStorage (),
+                                                      SEAT_ID);
+    assertThrows (PeppolReportingBackendException.class,
+                  () -> aCreator.createReport (PERIOD, EPeppolReportType.EUSR_V11));
   }
 }

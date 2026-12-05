@@ -118,8 +118,8 @@ public class ItemManagerJdbc extends AbstractCollectorJdbcManager implements IIt
 
   @NonNull
   private static ConstantPreparedStatementDataProvider _toInsertParams (@NonNull final String sSourceID,
-                                                                       @NonNull final OffsetDateTime aReceivedDT,
-                                                                       @NonNull final CollectorItem aCollectorItem)
+                                                                        @NonNull final OffsetDateTime aReceivedDT,
+                                                                        @NonNull final CollectorItem aCollectorItem)
   {
     final PeppolReportingItem aItem = aCollectorItem.getItem ();
     // The lengths are checked when the envelope is read; trimming is the backstop, as in
@@ -164,7 +164,7 @@ public class ItemManagerJdbc extends AbstractCollectorJdbcManager implements IIt
     final ICommonsList <String> aDuplicateItemIDs = new CommonsArrayList <> ();
 
     final DBExecutor aExecutor = newExecutor ();
-    final ESuccess eSuccess = aExecutor.performInTransaction ( () -> {
+    final ESuccess eSuccess = aExecutor.performInTransaction (() -> {
       for (final CollectorItem aItem : aItems)
       {
         final long nAffected = aExecutor.insertOrUpdateOrDelete (m_sInsertSQL,
@@ -211,7 +211,9 @@ public class ItemManagerJdbc extends AbstractCollectorJdbcManager implements IIt
     final long ret = newExecutor ().queryCount ("SELECT COUNT(*) FROM " + m_sTableName + " WHERE source_id=?",
                                                 new ConstantPreparedStatementDataProvider (sSourceID));
     if (ret < 0)
-      throw new CollectorDBException ("Failed to count the items of source '" + sSourceID + "' - see the preceding log");
+      throw new CollectorDBException ("Failed to count the items of source '" +
+                                      sSourceID +
+                                      "' - see the preceding log");
     return ret;
   }
 
@@ -259,12 +261,13 @@ public class ItemManagerJdbc extends AbstractCollectorJdbcManager implements IIt
 
   @NonNull
   private static ConstantPreparedStatementDataProvider _getRangeParams (@NonNull final LocalDate aStartDateIncl,
-                                                                       @NonNull final LocalDate aEndDateIncl,
-                                                                       @Nullable final OffsetDateTime aReceivedUntilIncl)
+                                                                        @NonNull final LocalDate aEndDateIncl,
+                                                                        @Nullable final OffsetDateTime aReceivedUntilIncl)
   {
     ValueEnforcer.notNull (aStartDateIncl, "StartDateIncl");
     ValueEnforcer.notNull (aEndDateIncl, "EndDateIncl");
-    ValueEnforcer.isTrue ( () -> !aEndDateIncl.isBefore (aStartDateIncl), "EndDateIncl must not be before StartDateIncl");
+    ValueEnforcer.isTrue (() -> !aEndDateIncl.isBefore (aStartDateIncl),
+                          "EndDateIncl must not be before StartDateIncl");
 
     final Timestamp aStart = DBValueHelper.toTimestamp (aStartDateIncl.atStartOfDay ());
     final Timestamp aEndExcl = DBValueHelper.toTimestamp (aEndDateIncl.plusDays (1).atStartOfDay ());
@@ -274,7 +277,8 @@ public class ItemManagerJdbc extends AbstractCollectorJdbcManager implements IIt
   }
 
   @Nullable
-  public OffsetDateTime getMaxReceivedDT (@NonNull final LocalDate aStartDateIncl, @NonNull final LocalDate aEndDateIncl)
+  public OffsetDateTime getMaxReceivedDT (@NonNull final LocalDate aStartDateIncl,
+                                          @NonNull final LocalDate aEndDateIncl)
   {
     final Wrapper <DBResultRow> aRow = new Wrapper <> ();
     final ESuccess eSuccess = newExecutor ().querySingle ("SELECT MAX(received_dt) FROM " +
@@ -299,8 +303,8 @@ public class ItemManagerJdbc extends AbstractCollectorJdbcManager implements IIt
   {
     ValueEnforcer.notNull (aConsumer, "Consumer");
     final ConstantPreparedStatementDataProvider aParams = _getRangeParams (aStartDateIncl,
-                                                                          aEndDateIncl,
-                                                                          aReceivedUntilIncl);
+                                                                           aEndDateIncl,
+                                                                           aReceivedUntilIncl);
 
     // Map each row while the ResultSet is open and pass it on directly. The DBExecutor turns all
     // exceptions into a failure, so remember the one of the consumer to re-throw it afterwards.

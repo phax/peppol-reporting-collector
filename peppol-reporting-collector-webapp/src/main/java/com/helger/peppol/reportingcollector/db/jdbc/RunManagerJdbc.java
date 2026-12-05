@@ -43,9 +43,9 @@ import com.helger.peppol.reportingcollector.domain.ERunState;
 import com.helger.peppol.reportingsupport.EPeppolReportType;
 
 /**
- * JDBC implementation of {@link IRunManager}. The lease claim is a conditional
- * <code>UPDATE</code>: of several instances that try to claim the same run, exactly one gets one
- * affected row (ADR 0010).
+ * JDBC implementation of {@link IRunManager}. The lease claim is a conditional <code>UPDATE</code>:
+ * of several instances that try to claim the same run, exactly one gets one affected row (ADR
+ * 0010).
  *
  * @author Philip Helger
  */

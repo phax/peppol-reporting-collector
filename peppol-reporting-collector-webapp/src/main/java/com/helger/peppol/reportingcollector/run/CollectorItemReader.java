@@ -45,8 +45,8 @@ public final class CollectorItemReader implements IPeppolReportingItemReader
    * @param aItemMgr
    *        The item store. May not be <code>null</code>.
    * @param aReceivedUntilIncl
-   *        Only items received at or before this time are read. May be <code>null</code> to read all
-   *        items.
+   *        Only items received at or before this time are read. May be <code>null</code> to read
+   *        all items.
    */
   public CollectorItemReader (@NonNull final IItemManager aItemMgr, @Nullable final OffsetDateTime aReceivedUntilIncl)
   {

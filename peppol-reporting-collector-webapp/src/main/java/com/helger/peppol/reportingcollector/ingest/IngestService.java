@@ -56,9 +56,9 @@ import com.helger.peppol.reportingcollector.domain.SourceTokenHelper;
 import com.helger.peppolid.CIdentifier;
 
 /**
- * The server side of the peppol-reporting envelope protocol, independent of the transport (ADR 0004,
- * Ingest API page). All checks run before anything is written; a valid envelope is stored in one
- * transaction. The Redis channel (ADR 0014) is meant to share the checks and the storage.
+ * The server side of the peppol-reporting envelope protocol, independent of the transport (ADR
+ * 0004, Ingest API page). All checks run before anything is written; a valid envelope is stored in
+ * one transaction. The Redis channel (ADR 0014) is meant to share the checks and the storage.
  *
  * @author Philip Helger
  */
@@ -98,14 +98,14 @@ public final class IngestService
    *        The stored item. May not be <code>null</code>.
    * @param aReceived
    *        The received item. May not be <code>null</code>.
-   * @return The names of the differing fields, in the order of the JSON layout. Empty if the content
-   *         is identical.
+   * @return The names of the differing fields, in the order of the JSON layout. Empty if the
+   *         content is identical.
    */
   @VisibleForTesting
   @NonNull
   @ReturnsMutableCopy
   static ICommonsList <String> getDifferingFieldNames (@NonNull final PeppolReportingItem aStored,
-                                                      @NonNull final PeppolReportingItem aReceived)
+                                                       @NonNull final PeppolReportingItem aReceived)
   {
     final ICommonsList <String> ret = new CommonsArrayList <> ();
     // Stored with millisecond precision
@@ -181,12 +181,20 @@ public final class IngestService
       {
         final CollectorItem aStoredItem = aStored.get (aItem.getItemID ());
         if (aStoredItem == null)
-          LOGGER.warn ("Source '" + sSourceID + "' sent the item '" + aItem.getItemID () + "' again - the stored item could not be read");
+          LOGGER.warn ("Source '" +
+                       sSourceID +
+                       "' sent the item '" +
+                       aItem.getItemID () +
+                       "' again - the stored item could not be read");
         else
         {
           final ICommonsList <String> aDiffs = getDifferingFieldNames (aStoredItem.getItem (), aItem.getItem ());
           if (aDiffs.isEmpty ())
-            LOGGER.warn ("Source '" + sSourceID + "' sent the item '" + aItem.getItemID () + "' again - identical content");
+            LOGGER.warn ("Source '" +
+                         sSourceID +
+                         "' sent the item '" +
+                         aItem.getItemID () +
+                         "' again - identical content");
           else
             LOGGER.warn ("Source '" +
                          sSourceID +
@@ -207,7 +215,9 @@ public final class IngestService
       return IngestResult.createError (401, IngestResult.ERROR_INVALID_TOKEN);
     final String sTokenHash = SourceTokenHelper.getTokenHash (sToken);
     final CollectorSource aSource = m_aSourceMgr.getSourceOfTokenHash (sTokenHash);
-    if (aSource == null || !aSource.isEnabled () || !SourceTokenHelper.isTokenHashEqual (aSource.getTokenHash (), sTokenHash))
+    if (aSource == null ||
+        !aSource.isEnabled () ||
+        !SourceTokenHelper.isTokenHashEqual (aSource.getTokenHash (), sTokenHash))
     {
       if (aSource != null)
         LOGGER.warn ("Refusing a submission with the token of the disabled source '" + aSource.getSourceID () + "'");
@@ -225,26 +235,40 @@ public final class IngestService
       return IngestResult.createError (400, "The envelope version " + nVersion + " is not supported");
     final String sEnvSeatID = aEnvelope.getAsString (PeppolReportingEnvelopeJsonHelper.JSON_SEATID);
     if (StringHelper.isEmpty (sEnvSeatID))
-      return IngestResult.createError (400, "The envelope is missing the field '" + PeppolReportingEnvelopeJsonHelper.JSON_SEATID + "'");
+      return IngestResult.createError (400,
+                                       "The envelope is missing the field '" +
+                                            PeppolReportingEnvelopeJsonHelper.JSON_SEATID +
+                                            "'");
     final String sEnvSourceID = aEnvelope.getAsString (PeppolReportingEnvelopeJsonHelper.JSON_SOURCEID);
     if (StringHelper.isEmpty (sEnvSourceID))
-      return IngestResult.createError (400, "The envelope is missing the field '" + PeppolReportingEnvelopeJsonHelper.JSON_SOURCEID + "'");
+      return IngestResult.createError (400,
+                                       "The envelope is missing the field '" +
+                                            PeppolReportingEnvelopeJsonHelper.JSON_SOURCEID +
+                                            "'");
 
     // Check 3: the source ID is the one of the token
     if (!sEnvSourceID.equals (sSourceID))
     {
       LOGGER.warn ("Source '" + sSourceID + "' submitted an envelope for the source ID '" + sEnvSourceID + "'");
-      return IngestResult.createError (403, "The source ID '" + sEnvSourceID + "' does not belong to the provided token");
+      return IngestResult.createError (403,
+                                       "The source ID '" + sEnvSourceID + "' does not belong to the provided token");
     }
 
     // Check 4: the Seat ID is the one of the deployment, compared as the client does
     if (!sEnvSeatID.equalsIgnoreCase (m_sSeatID))
-      return IngestResult.createError (400, "The Seat ID '" + sEnvSeatID + "' is not the Seat ID '" + m_sSeatID + "' of this collector");
+      return IngestResult.createError (400,
+                                       "The Seat ID '" +
+                                            sEnvSeatID +
+                                            "' is not the Seat ID '" +
+                                            m_sSeatID +
+                                            "' of this collector");
 
     final IJsonArray aData = aEnvelope.getAsArray (PeppolReportingEnvelopeJsonHelper.JSON_DATA);
     if (aData == null || aData.isEmpty ())
       return IngestResult.createError (400,
-                                       "The envelope is missing the non-empty array field '" + PeppolReportingEnvelopeJsonHelper.JSON_DATA + "'");
+                                       "The envelope is missing the non-empty array field '" +
+                                            PeppolReportingEnvelopeJsonHelper.JSON_DATA +
+                                            "'");
     if (aData.size () > PeppolReportingEnvelope.MAX_ITEMS)
       return IngestResult.createError (400,
                                        "The envelope contains " +
@@ -261,12 +285,16 @@ public final class IngestService
     {
       if (!aEntry.isObject ())
         return IngestResult.createError (400,
-                                         "The array field '" + PeppolReportingEnvelopeJsonHelper.JSON_DATA + "' may only contain objects");
+                                         "The array field '" +
+                                              PeppolReportingEnvelopeJsonHelper.JSON_DATA +
+                                              "' may only contain objects");
       final IJsonObject aEntryObj = aEntry.getAsObject ();
       final String sItemID = aEntryObj.getAsString (PeppolReportingEnvelopeJsonHelper.JSON_ID);
       if (StringHelper.isEmpty (sItemID))
         return IngestResult.createError (400,
-                                         "A reporting item is missing the field '" + PeppolReportingEnvelopeJsonHelper.JSON_ID + "'");
+                                         "A reporting item is missing the field '" +
+                                              PeppolReportingEnvelopeJsonHelper.JSON_ID +
+                                              "'");
 
       final PeppolReportingItemWithID aItem;
       try
@@ -296,7 +324,13 @@ public final class IngestService
     }
     if (aRejected.isNotEmpty ())
     {
-      LOGGER.warn ("Rejecting the envelope of source '" + sSourceID + "': " + aRejected.size () + " of " + aData.size () + " items are invalid");
+      LOGGER.warn ("Rejecting the envelope of source '" +
+                   sSourceID +
+                   "': " +
+                   aRejected.size () +
+                   " of " +
+                   aData.size () +
+                   " items are invalid");
       return IngestResult.createResponse (PeppolReportingSubmissionResponse.createRejected (aRejected));
     }
 
@@ -317,7 +351,8 @@ public final class IngestService
     {
       final PeppolReportingItemWithID aItemWithID = aItems.get (i);
       final PeppolReportingItem aItem = aItemWithID.getReportingItem ();
-      if (!PeppolReportingHelper.isDocumentTypeEligableForReporting (aItem.getDocTypeIDScheme (), aItem.getDocTypeIDValue ()))
+      if (!PeppolReportingHelper.isDocumentTypeEligableForReporting (aItem.getDocTypeIDScheme (),
+                                                                     aItem.getDocTypeIDValue ()))
       {
         LOGGER.warn ("Skipping the item '" +
                      aItemWithID.getItemID () +
@@ -351,8 +386,15 @@ public final class IngestService
       LOGGER.warn ("Failed to remember the last submission of source '" + sSourceID + "'");
 
     if (LOGGER.isDebugEnabled ())
-      LOGGER.debug ("Source '" + sSourceID + "': " + nAccepted + " items stored, " + aDuplicateItemIDs.size () + " duplicates");
-    return IngestResult.createResponse (PeppolReportingSubmissionResponse.createAccepted (nAccepted, aDuplicateItemIDs.size ()));
+      LOGGER.debug ("Source '" +
+                    sSourceID +
+                    "': " +
+                    nAccepted +
+                    " items stored, " +
+                    aDuplicateItemIDs.size () +
+                    " duplicates");
+    return IngestResult.createResponse (PeppolReportingSubmissionResponse.createAccepted (nAccepted,
+                                                                                          aDuplicateItemIDs.size ()));
   }
 
   /**

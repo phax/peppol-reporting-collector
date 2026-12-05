@@ -156,7 +156,8 @@ public final class CollectorRun implements IHasID <String>
   }
 
   /**
-   * @return The ID of the sending profile, set when the run enters SUBMITTING. May be <code>null</code>.
+   * @return The ID of the sending profile, set when the run enters SUBMITTING. May be
+   *         <code>null</code>.
    */
   @Nullable
   public String getSendingProfile ()
@@ -200,7 +201,8 @@ public final class CollectorRun implements IHasID <String>
   }
 
   /**
-   * @return The ID of the stored sending report in peppol-reporting-support. May be <code>null</code>.
+   * @return The ID of the stored sending report in peppol-reporting-support. May be
+   *         <code>null</code>.
    */
   @Nullable
   public String getSendingReportID ()
@@ -236,7 +238,8 @@ public final class CollectorRun implements IHasID <String>
   }
 
   /**
-   * @return The operator who confirmed or forced the hand-over of a replacement. May be <code>null</code>.
+   * @return The operator who confirmed or forced the hand-over of a replacement. May be
+   *         <code>null</code>.
    */
   @Nullable
   public String getReleaseConfirmedBy ()
@@ -336,33 +339,32 @@ public final class CollectorRun implements IHasID <String>
   @Override
   public String toString ()
   {
-    return new ToStringGenerator (null)
-      .append ("ID", m_nID)
-      .append ("Period", m_aPeriod)
-      .append ("ReportType", m_eReportType)
-      .append ("Generation", m_nGeneration)
-      .append ("State", m_eState)
-      .append ("SendingProfile", m_sSendingProfile)
-      .append ("Hold", m_bHold)
-      .append ("ItemCount", m_aItemCount)
-      .append ("ItemsUntilDT", m_aItemsUntilDT)
-      .append ("ReportID", m_sReportID)
-      .append ("SendingReportID", m_sSendingReportID)
-      .append ("DeliveryStatus", m_eDeliveryStatus)
-      .append ("DeliveryStatusRaw", m_sDeliveryStatusRaw)
-      .append ("DeliveryStatusDT", m_aDeliveryStatusDT)
-      .append ("ReleaseConfirmedBy", m_sReleaseConfirmedBy)
-      .append ("SbdhInstanceID", m_sSbdhInstanceID)
-      .append ("LeaseOwner", m_sLeaseOwner)
-      .append ("LeaseUntil", m_aLeaseUntil)
-      .append ("AttemptCount", m_nAttemptCount)
-      .append ("NextAttemptDT", m_aNextAttemptDT)
-      .append ("LastError", m_sLastError)
-      .append ("CreatedDT", m_aCreatedDT)
-      .append ("SubmittedDT", m_aSubmittedDT)
-      .append ("CompletedDT", m_aCompletedDT)
-      .append ("CreatedBy", m_sCreatedBy)
-      .getToString ();
+    return new ToStringGenerator (null).append ("ID", m_nID)
+                                       .append ("Period", m_aPeriod)
+                                       .append ("ReportType", m_eReportType)
+                                       .append ("Generation", m_nGeneration)
+                                       .append ("State", m_eState)
+                                       .append ("SendingProfile", m_sSendingProfile)
+                                       .append ("Hold", m_bHold)
+                                       .append ("ItemCount", m_aItemCount)
+                                       .append ("ItemsUntilDT", m_aItemsUntilDT)
+                                       .append ("ReportID", m_sReportID)
+                                       .append ("SendingReportID", m_sSendingReportID)
+                                       .append ("DeliveryStatus", m_eDeliveryStatus)
+                                       .append ("DeliveryStatusRaw", m_sDeliveryStatusRaw)
+                                       .append ("DeliveryStatusDT", m_aDeliveryStatusDT)
+                                       .append ("ReleaseConfirmedBy", m_sReleaseConfirmedBy)
+                                       .append ("SbdhInstanceID", m_sSbdhInstanceID)
+                                       .append ("LeaseOwner", m_sLeaseOwner)
+                                       .append ("LeaseUntil", m_aLeaseUntil)
+                                       .append ("AttemptCount", m_nAttemptCount)
+                                       .append ("NextAttemptDT", m_aNextAttemptDT)
+                                       .append ("LastError", m_sLastError)
+                                       .append ("CreatedDT", m_aCreatedDT)
+                                       .append ("SubmittedDT", m_aSubmittedDT)
+                                       .append ("CompletedDT", m_aCompletedDT)
+                                       .append ("CreatedBy", m_sCreatedBy)
+                                       .getToString ();
   }
 
   /**

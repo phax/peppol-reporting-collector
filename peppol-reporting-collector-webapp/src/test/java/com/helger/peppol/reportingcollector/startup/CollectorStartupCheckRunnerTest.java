@@ -68,7 +68,7 @@ public final class CollectorStartupCheckRunnerTest
   {
     final ICollectorStartupCheckSPI aWarn = new TestCheck ("warn",
                                                            x -> x.add (CollectorStartupCheckError.createWarning ("warn",
-                                                                                                                  "noteworthy")));
+                                                                                                                 "noteworthy")));
     final ErrorList aFindings = CollectorStartupCheckRunner.performAllChecks (List.of (aWarn));
     assertEquals (1, aFindings.size ());
     assertFalse (aFindings.containsAtLeastOneError ());
@@ -80,7 +80,7 @@ public final class CollectorStartupCheckRunnerTest
   {
     final ICollectorStartupCheckSPI aError1 = new TestCheck ("first",
                                                              x -> x.add (CollectorStartupCheckError.create ("first",
-                                                                                                             "broken")));
+                                                                                                            "broken")));
     final ICollectorStartupCheckSPI aThrowing = new TestCheck ("second", x -> {
       throw new IllegalStateException ("defect");
     });

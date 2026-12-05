@@ -142,7 +142,11 @@ public final class PageSecureRunsTest extends AbstractWebAppTest
   public void testViewerSeesButCannotCreate () throws Exception
   {
     assertTrue (CollectorDBManager.getRunMgr ()
-                                  .createRunIfAbsent (m_aPeriod, EPeppolReportType.TSR_V10, 1, false, CollectorRun.CREATED_BY_SCHEDULER)
+                                  .createRunIfAbsent (m_aPeriod,
+                                                      EPeppolReportType.TSR_V10,
+                                                      1,
+                                                      false,
+                                                      CollectorRun.CREATED_BY_SCHEDULER)
                                   .isChanged ());
     final CollectorRun aRun = CollectorDBManager.getRunMgr ().getRun (m_aPeriod, EPeppolReportType.TSR_V10, 1);
 
@@ -167,10 +171,12 @@ public final class PageSecureRunsTest extends AbstractWebAppTest
     assertTrue (get (aClient, PAGE).body ().contains ("Create report"));
 
     // Invalid input
-    assertTrue (_submitCreate (aClient, "11/2026", true, true, false).body ().contains ("The period must have the format YYYY-MM."));
+    assertTrue (_submitCreate (aClient, "11/2026", true, true, false).body ()
+                                                                     .contains ("The period must have the format YYYY-MM."));
     final YearMonth aCurrent = YearMonth.now (Clock.systemUTC ());
     assertTrue (_submitCreate (aClient, aCurrent.toString (), true, true, false).body ().contains ("is not over yet"));
-    assertTrue (_submitCreate (aClient, m_aPeriod.toString (), false, false, false).body ().contains ("Select at least one report."));
+    assertTrue (_submitCreate (aClient, m_aPeriod.toString (), false, false, false).body ()
+                                                                                   .contains ("Select at least one report."));
     assertTrue (aRunMgr.getAllRunsOfPeriod (m_aPeriod).isEmpty ());
 
     // Both reports
@@ -178,7 +184,10 @@ public final class PageSecureRunsTest extends AbstractWebAppTest
     // Post-redirect-get: the message is shown on the page redirected to
     assertEquals (303, aCreated.statusCode ());
     final HttpResponse <String> aRedirected = get (aClient, aCreated.headers ().firstValue ("location").orElseThrow ());
-    assertTrue (aRedirected.body ().contains ("The runs of " + m_aPeriod + " were created: TSR 1.0 generation 1, EUSR 1.1 generation 1."),
+    assertTrue (aRedirected.body ()
+                           .contains ("The runs of " +
+                                      m_aPeriod +
+                                      " were created: TSR 1.0 generation 1, EUSR 1.1 generation 1."),
                 aRedirected.body ());
     for (final EPeppolReportType eReportType : EPeppolReportType.values ())
     {
@@ -191,7 +200,9 @@ public final class PageSecureRunsTest extends AbstractWebAppTest
 
     // A second time is refused while the runs are active
     assertTrue (_submitCreate (aClient, m_aPeriod.toString (), true, false, false).body ()
-                                                                                .contains ("The run TSR 1.0 " + m_aPeriod + " generation 1 is in state PLANNED."));
+                                                                                  .contains ("The run TSR 1.0 " +
+                                                                                             m_aPeriod +
+                                                                                             " generation 1 is in state PLANNED."));
     assertEquals (2, aRunMgr.getAllRunsOfPeriod (m_aPeriod).size ());
   }
 }

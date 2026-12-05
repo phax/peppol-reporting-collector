@@ -19,8 +19,8 @@ package com.helger.peppol.reportingcollector.db;
 import org.jspecify.annotations.NonNull;
 
 /**
- * Thrown by a manager if the database could not be read, so that callers can tell "not found"
- * apart from "database not available" (e.g. HTTP 401 versus 503 in the ingest API).
+ * Thrown by a manager if the database could not be read, so that callers can tell "not found" apart
+ * from "database not available" (e.g. HTTP 401 versus 503 in the ingest API).
  *
  * @author Philip Helger
  */

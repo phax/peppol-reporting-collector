@@ -51,7 +51,8 @@ public abstract class AbstractWebAppTest
     try
     {
       // The ph-oton data path must be set before the context starts
-      System.setProperty ("global.datapath", Files.createTempDirectory ("peppol-reporting-collector-test").toString () + "/");
+      System.setProperty ("global.datapath",
+                          Files.createTempDirectory ("peppol-reporting-collector-test").toString () + "/");
       // The Seat ID is mandatory (startup check "seat-id")
       System.setProperty ("peppol.collector.seatid", SEAT_ID);
       // The tests process the runs themselves
@@ -94,7 +95,10 @@ public abstract class AbstractWebAppTest
    */
   protected static HttpClient createClient ()
   {
-    return HttpClient.newBuilder ().cookieHandler (new CookieManager ()).followRedirects (HttpClient.Redirect.NEVER).build ();
+    return HttpClient.newBuilder ()
+                     .cookieHandler (new CookieManager ())
+                     .followRedirects (HttpClient.Redirect.NEVER)
+                     .build ();
   }
 
   protected final HttpResponse <String> get (final HttpClient aClient, final String sPath) throws Exception
@@ -110,8 +114,7 @@ public abstract class AbstractWebAppTest
     return aClient.send (HttpRequest.newBuilder (URI.create ("http://localhost:" + m_nPort + sPath))
                                     .header ("Content-Type", "application/x-www-form-urlencoded")
                                     .POST (HttpRequest.BodyPublishers.ofString (sFormBody))
-                                    .build (),
-                         HttpResponse.BodyHandlers.ofString ());
+                                    .build (), HttpResponse.BodyHandlers.ofString ());
   }
 
   /**
@@ -123,9 +126,9 @@ public abstract class AbstractWebAppTest
     post (ret,
           "/secure",
           "login-action=validate-login-credentials&userid=" +
-                URLEncoder.encode (sLoginName, StandardCharsets.UTF_8) +
-                "&password=" +
-                URLEncoder.encode (sPassword, StandardCharsets.UTF_8));
+                     URLEncoder.encode (sLoginName, StandardCharsets.UTF_8) +
+                     "&password=" +
+                     URLEncoder.encode (sPassword, StandardCharsets.UTF_8));
     m_aLoggedInClients.add (ret);
     return ret;
   }

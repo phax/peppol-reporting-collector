@@ -80,9 +80,12 @@ public final class RunManagerJdbcTest
   {
     final IRunManager aMgr = m_aTestDB.getDatabase ().getRunMgr ();
     assertEquals (EChange.CHANGED,
-                  aMgr.createRunIfAbsent (PERIOD, EPeppolReportType.TSR_V10, 1, false, CollectorRun.CREATED_BY_SCHEDULER));
-    assertEquals (EChange.UNCHANGED,
-                  aMgr.createRunIfAbsent (PERIOD, EPeppolReportType.TSR_V10, 1, true, "someone"));
+                  aMgr.createRunIfAbsent (PERIOD,
+                                          EPeppolReportType.TSR_V10,
+                                          1,
+                                          false,
+                                          CollectorRun.CREATED_BY_SCHEDULER));
+    assertEquals (EChange.UNCHANGED, aMgr.createRunIfAbsent (PERIOD, EPeppolReportType.TSR_V10, 1, true, "someone"));
 
     final CollectorRun aRun = aMgr.getRun (PERIOD, EPeppolReportType.TSR_V10, 1);
     assertNotNull (aRun);
@@ -106,7 +109,11 @@ public final class RunManagerJdbcTest
       {
         final Callable <EChange> aTask = () -> {
           aStart.await ();
-          return aMgr.createRunIfAbsent (PERIOD, EPeppolReportType.EUSR_V11, 1, false, CollectorRun.CREATED_BY_SCHEDULER);
+          return aMgr.createRunIfAbsent (PERIOD,
+                                         EPeppolReportType.EUSR_V11,
+                                         1,
+                                         false,
+                                         CollectorRun.CREATED_BY_SCHEDULER);
         };
         aFutures.add (aES.submit (aTask));
       }
@@ -144,7 +151,8 @@ public final class RunManagerJdbcTest
     assertEquals (EChange.UNCHANGED, aMgr.releaseLease (aClaimed.getRunID (), "instance-b"));
     m_aClock.advance (Duration.ofMinutes (5));
     assertEquals (EChange.CHANGED, aMgr.extendLease (aClaimed.getRunID (), "instance-a", LEASE));
-    assertEquals (Instant.parse ("2026-12-03T06:22:00Z"), aMgr.getRunOfID (aClaimed.getRunID ()).getLeaseUntil ().toInstant ());
+    assertEquals (Instant.parse ("2026-12-03T06:22:00Z"),
+                  aMgr.getRunOfID (aClaimed.getRunID ()).getLeaseUntil ().toInstant ());
 
     // The holder dies: once the lease expired, another instance takes over
     m_aClock.advance (Duration.ofMinutes (9));
@@ -252,7 +260,13 @@ public final class RunManagerJdbcTest
     final CollectorRun aEUSR = aMgr.claimNextDueRun ("instance-a", LEASE, DUE_STATES);
     assertEquals (EPeppolReportType.EUSR_V11, aEUSR.getReportType ());
     assertEquals (EChange.CHANGED,
-                  aMgr.setReportStored (aEUSR.getRunID (), "instance-a", ERunState.INVALID, "19", 0, null, "Schematron error"));
+                  aMgr.setReportStored (aEUSR.getRunID (),
+                                        "instance-a",
+                                        ERunState.INVALID,
+                                        "19",
+                                        0,
+                                        null,
+                                        "Schematron error"));
     aRun = aMgr.getRunOfID (aEUSR.getRunID ());
     assertEquals (ERunState.INVALID, aRun.getState ());
     assertEquals ("Schematron error", aRun.getLastError ());
@@ -268,8 +282,10 @@ public final class RunManagerJdbcTest
     aMgr.createRunIfAbsent (PERIOD, EPeppolReportType.TSR_V10, 1, false, CollectorRun.CREATED_BY_SCHEDULER);
 
     final CollectorRun aClaimed = aMgr.claimNextDueRun ("instance-a", LEASE, DUE_STATES);
-    assertEquals (EChange.UNCHANGED, aMgr.setStepFailed (aClaimed.getRunID (), "instance-b", "Boom", Duration.ofMinutes (2)));
-    assertEquals (EChange.CHANGED, aMgr.setStepFailed (aClaimed.getRunID (), "instance-a", "Boom", Duration.ofMinutes (2)));
+    assertEquals (EChange.UNCHANGED,
+                  aMgr.setStepFailed (aClaimed.getRunID (), "instance-b", "Boom", Duration.ofMinutes (2)));
+    assertEquals (EChange.CHANGED,
+                  aMgr.setStepFailed (aClaimed.getRunID (), "instance-a", "Boom", Duration.ofMinutes (2)));
     CollectorRun aRun = aMgr.getRunOfID (aClaimed.getRunID ());
     assertEquals (ERunState.PLANNED, aRun.getState ());
     assertEquals (1, aRun.getAttemptCount ());
@@ -283,7 +299,8 @@ public final class RunManagerJdbcTest
     m_aClock.advance (Duration.ofSeconds (1));
     final CollectorRun aRetried = aMgr.claimNextDueRun ("instance-b", LEASE, DUE_STATES);
     assertNotNull (aRetried);
-    assertEquals (EChange.CHANGED, aMgr.setStepFailed (aRetried.getRunID (), "instance-b", "Boom again", Duration.ofMinutes (4)));
+    assertEquals (EChange.CHANGED,
+                  aMgr.setStepFailed (aRetried.getRunID (), "instance-b", "Boom again", Duration.ofMinutes (4)));
     aRun = aMgr.getRunOfID (aClaimed.getRunID ());
     assertEquals (2, aRun.getAttemptCount ());
     assertEquals ("Boom again", aRun.getLastError ());
@@ -291,7 +308,8 @@ public final class RunManagerJdbcTest
     // A successful step resets the error and the next attempt, but keeps the count
     m_aClock.advance (Duration.ofMinutes (4));
     final CollectorRun aThird = aMgr.claimNextDueRun ("instance-a", LEASE, DUE_STATES);
-    assertEquals (EChange.CHANGED, aMgr.setReportStored (aThird.getRunID (), "instance-a", ERunState.CREATED, "1", 0, null, null));
+    assertEquals (EChange.CHANGED,
+                  aMgr.setReportStored (aThird.getRunID (), "instance-a", ERunState.CREATED, "1", 0, null, null));
     aRun = aMgr.getRunOfID (aClaimed.getRunID ());
     assertEquals (2, aRun.getAttemptCount ());
     assertNull (aRun.getLastError ());
@@ -302,7 +320,11 @@ public final class RunManagerJdbcTest
   public void testGetAllRuns ()
   {
     final IRunManager aMgr = m_aTestDB.getDatabase ().getRunMgr ();
-    aMgr.createRunIfAbsent (YearMonth.of (2026, 10), EPeppolReportType.TSR_V10, 1, false, CollectorRun.CREATED_BY_SCHEDULER);
+    aMgr.createRunIfAbsent (YearMonth.of (2026, 10),
+                            EPeppolReportType.TSR_V10,
+                            1,
+                            false,
+                            CollectorRun.CREATED_BY_SCHEDULER);
     aMgr.createRunIfAbsent (PERIOD, EPeppolReportType.TSR_V10, 1, false, CollectorRun.CREATED_BY_SCHEDULER);
     aMgr.createRunIfAbsent (PERIOD, EPeppolReportType.TSR_V10, 2, false, "admin");
     aMgr.createRunIfAbsent (PERIOD, EPeppolReportType.EUSR_V11, 1, false, CollectorRun.CREATED_BY_SCHEDULER);

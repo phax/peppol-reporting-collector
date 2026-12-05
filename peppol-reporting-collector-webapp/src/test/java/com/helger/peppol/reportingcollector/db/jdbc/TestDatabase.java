@@ -60,7 +60,7 @@ public final class TestDatabase implements AutoCloseable
     final IConfig aBase = ConfigFactory.getDefaultConfig ();
     final MultiConfigurationValueProvider aVP = new MultiConfigurationValueProvider ();
     aVP.addConfigurationSource (new ConfigurationSourceFunction (sKey -> aOverrides.containsKey (sKey) ? aOverrides.get (sKey)
-                                                                                                     : aBase.getAsString (sKey)));
+                                                                                                       : aBase.getAsString (sKey)));
     m_aConfig = Config.create (aVP).setReplaceVariables (false);
     m_aDatabase = new CollectorJdbcDatabase (m_aConfig, aClock);
   }
@@ -95,8 +95,8 @@ public final class TestDatabase implements AutoCloseable
   {
     final CollectorJdbcConfiguration aJdbcConfig = new CollectorJdbcConfiguration (m_aConfig);
     try (final Connection aConnection = DriverManager.getConnection (aJdbcConfig.getJdbcUrl (),
-                                                                    aJdbcConfig.getJdbcUser (),
-                                                                    aJdbcConfig.getJdbcPassword ());
+                                                                     aJdbcConfig.getJdbcUser (),
+                                                                     aJdbcConfig.getJdbcPassword ());
          final Statement aStatement = aConnection.createStatement ())
     {
       aStatement.execute (sSQL);

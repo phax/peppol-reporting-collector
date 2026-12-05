@@ -31,8 +31,8 @@ import com.helger.diagnostics.error.list.ErrorList;
  * check it comes from. A check that throws an exception counts as a failed check, never as a passed
  * one.
  * <p>
- * Implementations are loaded via {@link java.util.ServiceLoader}. Multiple checks may be registered.
- * They are run ordered by {@link #getCheckName()}.
+ * Implementations are loaded via {@link java.util.ServiceLoader}. Multiple checks may be
+ * registered. They are run ordered by {@link #getCheckName()}.
  *
  * @author Philip Helger
  */

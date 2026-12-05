@@ -93,6 +93,7 @@ public final class SourceTokenHelper
   {
     if (sHash1 == null || sHash2 == null)
       return false;
-    return MessageDigest.isEqual (sHash1.getBytes (StandardCharsets.US_ASCII), sHash2.getBytes (StandardCharsets.US_ASCII));
+    return MessageDigest.isEqual (sHash1.getBytes (StandardCharsets.US_ASCII),
+                                  sHash2.getBytes (StandardCharsets.US_ASCII));
   }
 }

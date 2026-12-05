@@ -28,8 +28,8 @@ import com.helger.base.string.StringImplode;
 
 /**
  * Answers the errors that Spring MVC raises before a controller is called with the plain status
- * code. Otherwise Spring uses <code>sendError</code>, and the error page of the ph-oton UI turns the
- * status into a redirect to an HTML page, which an API client cannot interpret.
+ * code. Otherwise Spring uses <code>sendError</code>, and the error page of the ph-oton UI turns
+ * the status into a redirect to an HTML page, which an API client cannot interpret.
  *
  * @author Philip Helger
  */

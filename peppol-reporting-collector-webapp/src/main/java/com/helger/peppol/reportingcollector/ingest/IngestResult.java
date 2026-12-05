@@ -63,7 +63,9 @@ public final class IngestResult
   @Override
   public String toString ()
   {
-    return new ToStringGenerator (null).append ("StatusCode", m_nStatusCode).append ("JsonBody", m_sJsonBody).getToString ();
+    return new ToStringGenerator (null).append ("StatusCode", m_nStatusCode)
+                                       .append ("JsonBody", m_sJsonBody)
+                                       .getToString ();
   }
 
   /**

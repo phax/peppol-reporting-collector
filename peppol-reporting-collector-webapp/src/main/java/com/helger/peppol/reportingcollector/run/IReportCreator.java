@@ -24,8 +24,8 @@ import com.helger.peppol.reporting.api.backend.PeppolReportingBackendException;
 import com.helger.peppol.reportingsupport.EPeppolReportType;
 
 /**
- * Builds, validates and stores the report of one period (the step PLANNED &rarr; CREATED /
- * INVALID, ADR 0010).
+ * Builds, validates and stores the report of one period (the step PLANNED &rarr; CREATED / INVALID,
+ * ADR 0010).
  *
  * @author Philip Helger
  */

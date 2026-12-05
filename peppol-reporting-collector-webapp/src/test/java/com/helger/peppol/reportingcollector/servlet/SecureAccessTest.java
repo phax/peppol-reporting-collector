@@ -98,8 +98,8 @@ public final class SecureAccessTest extends AbstractWebAppTest
   }
 
   /**
-   * @return The IDs of all menu items of the secure application that need the admin role: all except
-   *         start, account, sources and runs
+   * @return The IDs of all menu items of the secure application that need the admin role: all
+   *         except start, account, sources and runs
    */
   private static List <String> _getAdminPageIDs ()
   {

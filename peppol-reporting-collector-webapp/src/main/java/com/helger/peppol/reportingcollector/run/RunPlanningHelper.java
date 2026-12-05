@@ -76,8 +76,8 @@ public final class RunPlanningHelper
 
   /**
    * An operator may create the first generation of a report, or a new generation after the latest
-   * one ended as {@link ERunState#INVALID} or {@link ERunState#FAILED}. Replacements of a report that
-   * was handed over are not offered yet.
+   * one ended as {@link ERunState#INVALID} or {@link ERunState#FAILED}. Replacements of a report
+   * that was handed over are not offered yet.
    *
    * @param aLatestRun
    *        The latest generation of the report type in the period. May be <code>null</code>.

@@ -80,7 +80,9 @@ public final class PageSecureSourcesTest extends AbstractWebAppTest
     }
     m_sSourceID = "ui-" + SourceTokenHelper.createToken ().substring (0, 12);
     assertNotNull (CollectorDBManager.getSourceMgr ()
-                                     .createSource (m_sSourceID, "UI test source", SourceTokenHelper.getTokenHash (SourceTokenHelper.createToken ())));
+                                     .createSource (m_sSourceID,
+                                                    "UI test source",
+                                                    SourceTokenHelper.getTokenHash (SourceTokenHelper.createToken ())));
   }
 
   /**
@@ -131,7 +133,8 @@ public final class PageSecureSourcesTest extends AbstractWebAppTest
 
     // Direct URLs of the admin actions show the list only
     assertFalse (get (aClient, PAGE + "&action=create").body ().contains ("Create new source</"));
-    assertFalse (get (aClient, PAGE + "&action=rotate-token&object=" + m_sSourceID).body ().contains ("Replace the token of the source"));
+    assertFalse (get (aClient, PAGE + "&action=rotate-token&object=" + m_sSourceID).body ()
+                                                                                   .contains ("Replace the token of the source"));
   }
 
   @Test
@@ -159,9 +162,11 @@ public final class PageSecureSourcesTest extends AbstractWebAppTest
     assertFalse (get (aClient, PAGE + "&action=view&object=" + sNewSourceID).body ().contains (aToken.group (1)));
 
     // Confirm the checklist
-    final HttpResponse <String> aQuery = get (aClient, PAGE + "&action=confirm-own-reporting-off&object=" + sNewSourceID);
+    final HttpResponse <String> aQuery = get (aClient,
+                                              PAGE + "&action=confirm-own-reporting-off&object=" + sNewSourceID);
     post (aClient, PAGE, _formBody (_getHiddenFields (aQuery.body ())));
-    assertEquals (CApp.USER_ADMINISTRATOR_ID, CollectorDBManager.getSourceMgr ().getSourceOfID (sNewSourceID).getOwnReportingOffBy ());
+    assertEquals (CApp.USER_ADMINISTRATOR_ID,
+                  CollectorDBManager.getSourceMgr ().getSourceOfID (sNewSourceID).getOwnReportingOffBy ());
 
     // Replace the token
     final HttpResponse <String> aRotateQuery = get (aClient, PAGE + "&action=rotate-token&object=" + sNewSourceID);

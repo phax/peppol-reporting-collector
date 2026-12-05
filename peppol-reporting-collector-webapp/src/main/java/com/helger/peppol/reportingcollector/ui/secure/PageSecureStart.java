@@ -53,9 +53,12 @@ public final class PageSecureStart extends AbstractAppWebPage
                              .areUserIDAndPasswordValid (aUser.getID (), CApp.USER_ADMINISTRATOR_PASSWORD))
     {
       aNodeList.addChild (warn ("The administrator still uses the default password. ").addChild (new HCA (aWPEC.getLinkToMenuItem (CMenuSecure.MENU_ACCOUNT_CHANGE_PASSWORD)).addChild ("Change it now"))
-                                                                                       .addChild ("."));
+                                                                                      .addChild ("."));
     }
     aNodeList.addChild (p ("Welcome to the Peppol Reporting Collector."));
-    aNodeList.addChild (p ("Version " + CCollectorVersion.BUILD_VERSION + ", built " + CCollectorVersion.BUILD_TIMESTAMP));
+    aNodeList.addChild (p ("Version " +
+                           CCollectorVersion.BUILD_VERSION +
+                           ", built " +
+                           CCollectorVersion.BUILD_TIMESTAMP));
   }
 }

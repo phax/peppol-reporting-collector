@@ -51,7 +51,8 @@ public final class SourceTokenHelperTest
   public void testTokenHash ()
   {
     // SHA-256 of "abc" (FIPS 180-2 test vector)
-    assertEquals ("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", SourceTokenHelper.getTokenHash ("abc"));
+    assertEquals ("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                  SourceTokenHelper.getTokenHash ("abc"));
 
     final String sToken = SourceTokenHelper.createToken ();
     final String sHash = SourceTokenHelper.getTokenHash (sToken);

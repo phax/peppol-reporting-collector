@@ -117,11 +117,14 @@ public final class PageSecureSources extends AbstractBootstrapWebPageForm <Colle
                                                 .isChanged ())
                           {
                             LOGGER.info ("The token of source '" + aSelectedObject.getSourceID () + "' was replaced");
-                            aWPEC.getNodeList ().addChild (_createTokenBox (aSelectedObject.getSourceID (), sToken, false));
+                            aWPEC.getNodeList ()
+                                 .addChild (_createTokenBox (aSelectedObject.getSourceID (), sToken, false));
                           }
                           else
                             aWPEC.getNodeList ()
-                                 .addChild (error ("Failed to replace the token of the source '" + aSelectedObject.getSourceID () + "'."));
+                                 .addChild (error ("Failed to replace the token of the source '" +
+                                                   aSelectedObject.getSourceID () +
+                                                   "'."));
                         }
                       });
     addCustomHandler (ACTION_CONFIRM_OWN_REPORTING_OFF,
@@ -207,10 +210,13 @@ public final class PageSecureSources extends AbstractBootstrapWebPageForm <Colle
   }
 
   @NonNull
-  private HCNodeList _createTokenBox (@NonNull final String sSourceID, @NonNull final String sToken, final boolean bCreated)
+  private HCNodeList _createTokenBox (@NonNull final String sSourceID,
+                                      @NonNull final String sToken,
+                                      final boolean bCreated)
   {
     final HCNodeList ret = new HCNodeList ();
-    ret.addChild (success ((bCreated ? "The source '" + sSourceID + "' was created." : "The token of the source '" + sSourceID + "' was replaced.") +
+    ret.addChild (success ((bCreated ? "The source '" + sSourceID + "' was created."
+                                     : "The token of the source '" + sSourceID + "' was replaced.") +
                            " The token is shown only now and cannot be shown again - store it in the configuration of the Access Point:"));
     ret.addChild (new HCPre ().addChild (_getAPConfiguration (sSourceID, sToken)));
     return ret;
@@ -262,7 +268,8 @@ public final class PageSecureSources extends AbstractBootstrapWebPageForm <Colle
   }
 
   @Override
-  protected void showSelectedObject (@NonNull final WebPageExecutionContext aWPEC, @NonNull final CollectorSource aSelectedObject)
+  protected void showSelectedObject (@NonNull final WebPageExecutionContext aWPEC,
+                                     @NonNull final CollectorSource aSelectedObject)
   {
     final HCNodeList aNodeList = aWPEC.getNodeList ();
     final Locale aDisplayLocale = aWPEC.getDisplayLocale ();
@@ -274,18 +281,24 @@ public final class PageSecureSources extends AbstractBootstrapWebPageForm <Colle
 
     final BootstrapViewForm aForm = new BootstrapViewForm ();
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Source ID").setCtrl (aSelectedObject.getSourceID ()));
-    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Display name").setCtrl (aSelectedObject.getDisplayName ()));
+    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Display name")
+                                                 .setCtrl (aSelectedObject.getDisplayName ()));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Enabled?")
-                                                 .setCtrl (EPhotonCoreText.getYesOrNo (aSelectedObject.isEnabled (), aDisplayLocale)));
-    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Created").setCtrl (_getDT (aSelectedObject.getCreatedDT ())));
-    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Last submission").setCtrl (_getDT (aSelectedObject.getLastSubmissionDT ())));
-    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Latest exchange date time").setCtrl (_getDT (aSelectedObject.getLastExchangeDT ())));
+                                                 .setCtrl (EPhotonCoreText.getYesOrNo (aSelectedObject.isEnabled (),
+                                                                                       aDisplayLocale)));
+    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Created")
+                                                 .setCtrl (_getDT (aSelectedObject.getCreatedDT ())));
+    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Last submission")
+                                                 .setCtrl (_getDT (aSelectedObject.getLastSubmissionDT ())));
+    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Latest exchange date time")
+                                                 .setCtrl (_getDT (aSelectedObject.getLastExchangeDT ())));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Stored items")
                                                  .setCtrl (Long.toString (CollectorDBManager.getItemMgr ()
                                                                                             .getItemCount (aSelectedObject.getSourceID ()))));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Checklist").setCtrl (_createChecklist (aSelectedObject)));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Access Point configuration")
-                                                 .setCtrl (new HCPre ().addChild (_getAPConfiguration (aSelectedObject.getSourceID (), null))));
+                                                 .setCtrl (new HCPre ().addChild (_getAPConfiguration (aSelectedObject.getSourceID (),
+                                                                                                       null))));
     aNodeList.addChild (aForm);
   }
 
@@ -297,13 +310,15 @@ public final class PageSecureSources extends AbstractBootstrapWebPageForm <Colle
     if (SecurityHelper.hasCurrentUserRole (CApp.ROLE_ADMIN_ID))
     {
       aToolbar.addChild (new BootstrapButton ().addChild ("Replace token")
-                                               .setOnClick (_createActionURL (aWPEC, aSelectedObject, ACTION_ROTATE_TOKEN))
+                                               .setOnClick (_createActionURL (aWPEC,
+                                                                              aSelectedObject,
+                                                                              ACTION_ROTATE_TOKEN))
                                                .setIcon (EDefaultIcon.KEY));
       if (!aSelectedObject.isOwnReportingOffConfirmed ())
         aToolbar.addChild (new BootstrapButton ().addChild ("Confirm own reporting is off")
                                                  .setOnClick (_createActionURL (aWPEC,
-                                                                                     aSelectedObject,
-                                                                                     ACTION_CONFIRM_OWN_REPORTING_OFF))
+                                                                                aSelectedObject,
+                                                                                ACTION_CONFIRM_OWN_REPORTING_OFF))
                                                  .setIcon (EDefaultIcon.YES));
     }
   }
@@ -325,7 +340,8 @@ public final class PageSecureSources extends AbstractBootstrapWebPageForm <Colle
     else
       aForm.addFormGroup (new BootstrapFormGroup ().setLabelMandatory ("Source ID")
                                                    .setCtrl (new HCEdit (new RequestField (FIELD_SOURCE_ID,
-                                                                                           UUID.randomUUID ().toString ())).setMaxLength (CollectorSource.MAX_LEN_SOURCE_ID))
+                                                                                           UUID.randomUUID ()
+                                                                                               .toString ())).setMaxLength (CollectorSource.MAX_LEN_SOURCE_ID))
                                                    .setHelpText ("The ID the Access Point sends as 'peppol.reporting.httpclient.sourceid'. It cannot be changed later. At most " +
                                                                  CollectorSource.MAX_LEN_SOURCE_ID +
                                                                  " characters.")
@@ -355,9 +371,11 @@ public final class PageSecureSources extends AbstractBootstrapWebPageForm <Colle
     final boolean bEdit = eFormAction.isEdit ();
     final ISourceManager aSourceMgr = CollectorDBManager.getSourceMgr ();
 
-    final String sSourceID = bEdit ? aSelectedObject.getSourceID () : aWPEC.params ().getAsStringTrimmed (FIELD_SOURCE_ID);
+    final String sSourceID = bEdit ? aSelectedObject.getSourceID ()
+                                   : aWPEC.params ().getAsStringTrimmed (FIELD_SOURCE_ID);
     final String sDisplayName = aWPEC.params ().getAsStringTrimmed (FIELD_DISPLAY_NAME);
-    final boolean bEnabled = bEdit ? aWPEC.params ().isCheckBoxChecked (FIELD_ENABLED, aSelectedObject.isEnabled ()) : true;
+    final boolean bEnabled = bEdit ? aWPEC.params ().isCheckBoxChecked (FIELD_ENABLED, aSelectedObject.isEnabled ())
+                                   : true;
 
     if (!bEdit)
     {
@@ -366,7 +384,9 @@ public final class PageSecureSources extends AbstractBootstrapWebPageForm <Colle
       else
         if (sSourceID.length () > CollectorSource.MAX_LEN_SOURCE_ID)
           aFormErrors.addFieldError (FIELD_SOURCE_ID,
-                                     "The source ID must not be longer than " + CollectorSource.MAX_LEN_SOURCE_ID + " characters.");
+                                     "The source ID must not be longer than " +
+                                                      CollectorSource.MAX_LEN_SOURCE_ID +
+                                                      " characters.");
         else
           if (aSourceMgr.getSourceOfID (sSourceID) != null)
             aFormErrors.addFieldError (FIELD_SOURCE_ID, "Another source with this ID exists already.");
@@ -377,7 +397,9 @@ public final class PageSecureSources extends AbstractBootstrapWebPageForm <Colle
     else
       if (sDisplayName.length () > CollectorSource.MAX_LEN_DISPLAY_NAME)
         aFormErrors.addFieldError (FIELD_DISPLAY_NAME,
-                                   "The display name must not be longer than " + CollectorSource.MAX_LEN_DISPLAY_NAME + " characters.");
+                                   "The display name must not be longer than " +
+                                                       CollectorSource.MAX_LEN_DISPLAY_NAME +
+                                                       " characters.");
 
     if (aFormErrors.isEmpty ())
     {
@@ -418,7 +440,9 @@ public final class PageSecureSources extends AbstractBootstrapWebPageForm <Colle
     if (isActionAllowed (aWPEC, EWebPageFormAction.CREATE, null))
     {
       final BootstrapButtonToolbar aToolbar = new BootstrapButtonToolbar (aWPEC);
-      aToolbar.addChild (new BootstrapButton ().addChild ("Create new source").setOnClick (createCreateURL (aWPEC)).setIcon (EDefaultIcon.NEW));
+      aToolbar.addChild (new BootstrapButton ().addChild ("Create new source")
+                                               .setOnClick (createCreateURL (aWPEC))
+                                               .setIcon (EDefaultIcon.NEW));
       aNodeList.addChild (aToolbar);
     }
 
@@ -435,15 +459,17 @@ public final class PageSecureSources extends AbstractBootstrapWebPageForm <Colle
       aRow.addCell (new HCA (createViewURL (aWPEC, aSource)).addChild (aSource.getSourceID ()));
       aRow.addCell (aSource.getDisplayName ());
       aRow.addCell (EPhotonCoreText.getYesOrNo (aSource.isEnabled (), aDisplayLocale));
-      aRow.addCell (aSource.isOwnReportingOffConfirmed () ? EPhotonCoreText.getYesOrNo (true, aDisplayLocale) : "NOT confirmed");
+      aRow.addCell (aSource.isOwnReportingOffConfirmed () ? EPhotonCoreText.getYesOrNo (true, aDisplayLocale)
+                                                          : "NOT confirmed");
       aRow.addCell (_getDT (aSource.getLastSubmissionDT ()));
       aRow.addCell (Long.toString (CollectorDBManager.getItemMgr ().getItemCount (aSource.getSourceID ())));
       if (isActionAllowed (aWPEC, EWebPageFormAction.EDIT, aSource))
         aRow.addCell (createEditLink (aWPEC, aSource, "Edit " + aSource.getSourceID ()),
                       new HCTextNode (" "),
-                      new HCA (_createActionURL (aWPEC, aSource, ACTION_ROTATE_TOKEN)).setTitle ("Replace the token of " +
-                                                                                                     aSource.getSourceID ())
-                                                                                           .addChild (EDefaultIcon.KEY.getAsNode ()));
+                      new HCA (_createActionURL (aWPEC, aSource, ACTION_ROTATE_TOKEN)).setTitle (
+                                                                                                 "Replace the token of " +
+                                                                                                 aSource.getSourceID ())
+                                                                                      .addChild (EDefaultIcon.KEY.getAsNode ()));
       else
         aRow.addCell (createEmptyAction ());
     }

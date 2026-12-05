@@ -85,7 +85,8 @@ public abstract class AbstractCollectorJdbcManager extends AbstractJDBCEnabledMa
   @Nullable
   protected static Timestamp toDB (@Nullable final OffsetDateTime aDT)
   {
-    return aDT == null ? null : DBValueHelper.toTimestamp (aDT.withOffsetSameInstant (ZoneOffset.UTC).toLocalDateTime ());
+    return aDT == null ? null
+                       : DBValueHelper.toTimestamp (aDT.withOffsetSameInstant (ZoneOffset.UTC).toLocalDateTime ());
   }
 
   /**

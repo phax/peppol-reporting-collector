@@ -173,7 +173,11 @@ public final class CollectorConfig
       }
       catch (final IllegalArgumentException ex)
       {
-        LOGGER.warn ("The configuration property '" + sKey + "' has the invalid value '" + sValue + "' - using the default");
+        LOGGER.warn ("The configuration property '" +
+                     sKey +
+                     "' has the invalid value '" +
+                     sValue +
+                     "' - using the default");
       }
     }
     return DEFAULT_API_MAX_REQUEST_SIZE.toBytes ();
@@ -194,15 +198,19 @@ public final class CollectorConfig
       }
       catch (final IllegalArgumentException ex)
       {
-        LOGGER.warn ("The configuration property '" + sKey + "' has the invalid value '" + sValue + "' - using the default");
+        LOGGER.warn ("The configuration property '" +
+                     sKey +
+                     "' has the invalid value '" +
+                     sValue +
+                     "' - using the default");
       }
     }
     return aDefault;
   }
 
   /**
-   * @return <code>true</code> if this instance runs the worker loop that processes the runs. Defaults
-   *         to <code>true</code>.
+   * @return <code>true</code> if this instance runs the worker loop that processes the runs.
+   *         Defaults to <code>true</code>.
    */
   public static boolean isWorkerEnabled ()
   {
@@ -210,8 +218,8 @@ public final class CollectorConfig
   }
 
   /**
-   * @return The pause between two passes of the worker loop. Configured in the syntax of Spring Boot,
-   *         e.g. <code>1m</code> or <code>30s</code>. Defaults to 1 minute.
+   * @return The pause between two passes of the worker loop. Configured in the syntax of Spring
+   *         Boot, e.g. <code>1m</code> or <code>30s</code>. Defaults to 1 minute.
    */
   @NonNull
   public static Duration getWorkerInterval ()
@@ -266,7 +274,11 @@ public final class CollectorConfig
     {
       if (sValue.length () <= MAX_LEN_INSTANCE_ID)
         return sValue;
-      LOGGER.warn ("The configuration property '" + sKey + "' is longer than " + MAX_LEN_INSTANCE_ID + " characters - using the default");
+      LOGGER.warn ("The configuration property '" +
+                   sKey +
+                   "' is longer than " +
+                   MAX_LEN_INSTANCE_ID +
+                   " characters - using the default");
     }
     return DefaultInstanceIDHolder.DEFAULT_INSTANCE_ID;
   }

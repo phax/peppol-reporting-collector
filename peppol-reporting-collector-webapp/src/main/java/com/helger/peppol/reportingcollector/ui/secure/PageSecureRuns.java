@@ -69,8 +69,8 @@ import com.helger.photon.uictrls.datatables.DataTables;
 import com.helger.photon.uictrls.datatables.column.DTCol;
 
 /**
- * The report runs (ADR 0010). Every user may see them; only administrators may create a run ("create
- * report"). The worker of an instance does the work; this page only inserts rows.
+ * The report runs (ADR 0010). Every user may see them; only administrators may create a run
+ * ("create report"). The worker of an instance does the work; this page only inserts rows.
  *
  * @author Philip Helger
  */
@@ -110,7 +110,11 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
   @NonNull
   private static String _getRunName (@NonNull final CollectorRun aRun)
   {
-    return _getReportTypeName (aRun.getReportType ()) + " " + aRun.getPeriod () + " generation " + aRun.getGeneration ();
+    return _getReportTypeName (aRun.getReportType ()) +
+           " " +
+           aRun.getPeriod () +
+           " generation " +
+           aRun.getGeneration ();
   }
 
   @Override
@@ -135,7 +139,8 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
   }
 
   @Override
-  protected void showSelectedObject (@NonNull final WebPageExecutionContext aWPEC, @NonNull final CollectorRun aSelectedObject)
+  protected void showSelectedObject (@NonNull final WebPageExecutionContext aWPEC,
+                                     @NonNull final CollectorRun aSelectedObject)
   {
     final HCNodeList aNodeList = aWPEC.getNodeList ();
     final Locale aDisplayLocale = aWPEC.getDisplayLocale ();
@@ -143,32 +148,44 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
     aNodeList.addChild (getUIHandler ().createActionHeader ("Run " + _getRunName (aSelectedObject)));
 
     final BootstrapViewForm aForm = new BootstrapViewForm ();
-    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Period").setCtrl (aSelectedObject.getPeriod ().toString ()));
+    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Period")
+                                                 .setCtrl (aSelectedObject.getPeriod ().toString ()));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Report type")
                                                  .setCtrl (_getReportTypeName (aSelectedObject.getReportType ())));
-    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Generation").setCtrl (Integer.toString (aSelectedObject.getGeneration ())));
+    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Generation")
+                                                 .setCtrl (Integer.toString (aSelectedObject.getGeneration ())));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("State").setCtrl (aSelectedObject.getState ().getID ()));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Create only (hold)?")
-                                                 .setCtrl (EPhotonCoreText.getYesOrNo (aSelectedObject.isHold (), aDisplayLocale)));
+                                                 .setCtrl (EPhotonCoreText.getYesOrNo (aSelectedObject.isHold (),
+                                                                                       aDisplayLocale)));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Items")
                                                  .setCtrl (aSelectedObject.getItemCount () == null ? "-"
-                                                                                                   : aSelectedObject.getItemCount ().toString ()));
+                                                                                                   : aSelectedObject.getItemCount ()
+                                                                                                                    .toString ()));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Items received until")
                                                  .setCtrl (_getDT (aSelectedObject.getItemsUntilDT ())));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Report ID")
-                                                 .setCtrl (StringHelper.getNotEmpty (aSelectedObject.getReportID (), "-")));
-    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Failed attempts").setCtrl (Integer.toString (aSelectedObject.getAttemptCount ())));
-    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Next attempt").setCtrl (_getDT (aSelectedObject.getNextAttemptDT ())));
+                                                 .setCtrl (StringHelper.getNotEmpty (aSelectedObject.getReportID (),
+                                                                                     "-")));
+    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Failed attempts")
+                                                 .setCtrl (Integer.toString (aSelectedObject.getAttemptCount ())));
+    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Next attempt")
+                                                 .setCtrl (_getDT (aSelectedObject.getNextAttemptDT ())));
     if (StringHelper.isNotEmpty (aSelectedObject.getLastError ()))
-      aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Last error").setCtrl (new HCPre ().addChild (aSelectedObject.getLastError ())));
+      aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Last error")
+                                                   .setCtrl (new HCPre ().addChild (aSelectedObject.getLastError ())));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Held by instance")
                                                  .setCtrl (aSelectedObject.getLeaseOwner () == null ? "-"
                                                                                                     : aSelectedObject.getLeaseOwner () +
                                                                                                       " until " +
                                                                                                       _getDT (aSelectedObject.getLeaseUntil ())));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Created")
-                                                 .setCtrl (_getDT (aSelectedObject.getCreatedDT ()) + " by '" + aSelectedObject.getCreatedBy () + "'"));
-    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Completed").setCtrl (_getDT (aSelectedObject.getCompletedDT ())));
+                                                 .setCtrl (_getDT (aSelectedObject.getCreatedDT ()) +
+                                                           " by '" +
+                                                           aSelectedObject.getCreatedBy () +
+                                                           "'"));
+    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Completed")
+                                                 .setCtrl (_getDT (aSelectedObject.getCompletedDT ())));
     aNodeList.addChild (aForm);
   }
 
@@ -186,7 +203,8 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
 
     final YearMonth aPreviousMonth = YearMonth.now (Clock.systemUTC ()).minusMonths (1);
     aForm.addFormGroup (new BootstrapFormGroup ().setLabelMandatory ("Period")
-                                                 .setCtrl (new HCEdit (new RequestField (FIELD_PERIOD, aPreviousMonth.toString ())).setMaxLength (7))
+                                                 .setCtrl (new HCEdit (new RequestField (FIELD_PERIOD,
+                                                                                         aPreviousMonth.toString ())).setMaxLength (7))
                                                  .setHelpText ("The reporting month as YYYY-MM, e.g. " +
                                                                aPreviousMonth +
                                                                ". The month must be over (UTC).")
@@ -253,7 +271,12 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
         final int nGeneration = RunPlanningHelper.getNextManualGeneration (aLatest);
         if (nGeneration == 0)
           aFormErrors.addFieldError (eReportType == EPeppolReportType.TSR_V10 ? FIELD_TSR : FIELD_EUSR,
-                                     "The run " + _getRunName (aLatest) + " is in state " + aLatest.getState ().getID () + ".");
+                                     "The run " +
+                                                                                                        _getRunName (aLatest) +
+                                                                                                        " is in state " +
+                                                                                                        aLatest.getState ()
+                                                                                                               .getID () +
+                                                                                                        ".");
         aGenerations.add (Integer.valueOf (nGeneration));
       }
     }
@@ -290,7 +313,11 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
         aWPEC.postRedirectGetInternal (error ("Not all runs of " +
                                               aPeriod +
                                               " could be created - another user may have created them at the same time. Created: " +
-                                              (aCreated.isEmpty () ? "none" : StringImplode.imploder ().source (aCreated).separator (", ").build ())));
+                                              (aCreated.isEmpty () ? "none"
+                                                                   : StringImplode.imploder ()
+                                                                                  .source (aCreated)
+                                                                                  .separator (", ")
+                                                                                  .build ())));
     }
   }
 
@@ -306,7 +333,9 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
     if (isActionAllowed (aWPEC, EWebPageFormAction.CREATE, null))
     {
       final BootstrapButtonToolbar aToolbar = new BootstrapButtonToolbar (aWPEC);
-      aToolbar.addChild (new BootstrapButton ().addChild ("Create report").setOnClick (createCreateURL (aWPEC)).setIcon (EDefaultIcon.NEW));
+      aToolbar.addChild (new BootstrapButton ().addChild ("Create report")
+                                               .setOnClick (createCreateURL (aWPEC))
+                                               .setIcon (EDefaultIcon.NEW));
       aNodeList.addChild (aToolbar);
     }
 

@@ -100,7 +100,9 @@ public final class CollectorJdbcDatabase implements AutoCloseable
     m_aRunMgr = new RunManagerJdbc (this::_newExecutor, sTableNamePrefix, aClock, eDBType);
 
     // Report storage of peppol-reporting-support, with its own Flyway migration
-    m_aReportSQLHandler = new PeppolReportSQLHandler (ReportStorageConfig.create (aConfig, m_aJdbcConfig, aFlywayConfig));
+    m_aReportSQLHandler = new PeppolReportSQLHandler (ReportStorageConfig.create (aConfig,
+                                                                                  m_aJdbcConfig,
+                                                                                  aFlywayConfig));
     m_aReportStorage = new PeppolReportStorageSQL (m_aReportSQLHandler, m_aReportSQLHandler.getTableNamePrefix ());
 
     LOGGER.info ("The " + eDBType.getDisplayName () + " database of the collector is ready");

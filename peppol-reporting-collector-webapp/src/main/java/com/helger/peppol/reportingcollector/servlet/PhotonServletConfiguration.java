@@ -69,7 +69,8 @@ public class PhotonServletConfiguration
         aSC.setInitParameter (PhotonStubServletInitializer.INIT_PARAMETER_DISABLED_SERVLETS,
                               PhotonStubServletInitializer.SERVLET_NAME_API);
       else
-        if (!PhotonStubServletInitializer.getDisabledServletNames (aSC).contains (PhotonStubServletInitializer.SERVLET_NAME_API))
+        if (!PhotonStubServletInitializer.getDisabledServletNames (aSC)
+                                         .contains (PhotonStubServletInitializer.SERVLET_NAME_API))
           throw new IllegalStateException ("The context parameter '" +
                                            PhotonStubServletInitializer.INIT_PARAMETER_DISABLED_SERVLETS +
                                            "' must contain '" +

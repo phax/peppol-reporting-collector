@@ -34,7 +34,8 @@ import com.helger.scope.mgr.ScopeManager;
 
 /**
  * Schedules the worker loop that processes the runs (ADR 0010), as phoss AP schedules its jobs.
- * Every instance runs it; the leases make sure that each run is processed by one instance at a time.
+ * Every instance runs it; the leases make sure that each run is processed by one instance at a
+ * time.
  *
  * @author Philip Helger
  */

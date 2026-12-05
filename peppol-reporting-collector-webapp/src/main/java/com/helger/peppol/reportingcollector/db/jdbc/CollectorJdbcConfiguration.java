@@ -28,8 +28,9 @@ import com.helger.db.api.EDatabaseSystemType;
 import com.helger.db.api.config.JdbcConfigurationConfig;
 
 /**
- * The JDBC configuration of the collector tables, with the keys <code>peppol.collector.jdbc.*</code>
- * (wiki page "Configuration"). Differences to the generic ph-db configuration:
+ * The JDBC configuration of the collector tables, with the keys
+ * <code>peppol.collector.jdbc.*</code> (wiki page "Configuration"). Differences to the generic
+ * ph-db configuration:
  * <ul>
  * <li>The database type is read from <code>peppol.collector.database-type</code>, because it also
  * selects MongoDB.</li>

@@ -45,8 +45,8 @@ public final class ReportCreationResult
    * @param nItemCount
    *        The number of items read. Must be &ge; 0.
    * @param aItemsUntilDT
-   *        The highest receive time of the items included. May be <code>null</code> if there were no
-   *        items.
+   *        The highest receive time of the items included. May be <code>null</code> if there were
+   *        no items.
    * @param sErrorText
    *        The errors logged while the report was validated and stored. May be <code>null</code>.
    */

@@ -94,7 +94,10 @@ public final class IngestEndToEndTest extends AbstractWebAppTest
     // A new source per test, so that the tests are independent of each other
     m_sSourceID = "e2e-" + SourceTokenHelper.createToken ().substring (0, 12);
     m_sToken = SourceTokenHelper.createToken ();
-    assertNotNull (CollectorDBManager.getSourceMgr ().createSource (m_sSourceID, "End-to-end", SourceTokenHelper.getTokenHash (m_sToken)));
+    assertNotNull (CollectorDBManager.getSourceMgr ()
+                                     .createSource (m_sSourceID,
+                                                    "End-to-end",
+                                                    SourceTokenHelper.getTokenHash (m_sToken)));
 
     m_aLogAppender = new ListAppender <> ();
     m_aLogAppender.start ();
@@ -120,15 +123,18 @@ public final class IngestEndToEndTest extends AbstractWebAppTest
     return "http://localhost:" + getPort () + sPath;
   }
 
-  private PeppolReportingBackendHttpClient _createClient (final String sToken, final String sSourceID, final int nMaxAttempts)
-                                                                                                                              throws PeppolReportingBackendException
+  private PeppolReportingBackendHttpClient _createClient (final String sToken,
+                                                          final String sSourceID,
+                                                          final int nMaxAttempts) throws PeppolReportingBackendException
   {
     final ICommonsMap <String, String> aValues = new CommonsHashMap <> ();
-    aValues.put (PeppolReportingBackendHttpClientSPI.CONFIG_PEPPOL_REPORTING_HTTPCLIENT_URL, _url (IngestController.PATH));
+    aValues.put (PeppolReportingBackendHttpClientSPI.CONFIG_PEPPOL_REPORTING_HTTPCLIENT_URL,
+                 _url (IngestController.PATH));
     aValues.put (PeppolReportingBackendHttpClientSPI.CONFIG_PEPPOL_REPORTING_HTTPCLIENT_TOKEN, sToken);
     aValues.put (PeppolReportingBackendHttpClientSPI.CONFIG_PEPPOL_REPORTING_HTTPCLIENT_SEATID, SEAT_ID);
     aValues.put (PeppolReportingBackendHttpClientSPI.CONFIG_PEPPOL_REPORTING_HTTPCLIENT_SOURCEID, sSourceID);
-    aValues.put (PeppolReportingBackendHttpClientSPI.CONFIG_PEPPOL_REPORTING_HTTPCLIENT_RETRY_MAXATTEMPTS, Integer.toString (nMaxAttempts));
+    aValues.put (PeppolReportingBackendHttpClientSPI.CONFIG_PEPPOL_REPORTING_HTTPCLIENT_RETRY_MAXATTEMPTS,
+                 Integer.toString (nMaxAttempts));
     aValues.put (PeppolReportingBackendHttpClientSPI.CONFIG_PEPPOL_REPORTING_HTTPCLIENT_RETRY_INITIALDELAY, "10ms");
     aValues.put (PeppolReportingBackendHttpClientSPI.CONFIG_PEPPOL_REPORTING_HTTPCLIENT_RETRY_MAXDELAY, "20ms");
     final MultiConfigurationValueProvider aVP = new MultiConfigurationValueProvider ();
@@ -142,7 +148,9 @@ public final class IngestEndToEndTest extends AbstractWebAppTest
     return new PeppolReportingItemWithID (sItemID, TestItems.createItem (aExchangeDT));
   }
 
-  private HttpResponse <String> _postRaw (final String sToken, final String sContentType, final String sBody) throws Exception
+  private HttpResponse <String> _postRaw (final String sToken,
+                                          final String sContentType,
+                                          final String sBody) throws Exception
   {
     final HttpRequest aRequest = HttpRequest.newBuilder (URI.create (_url (IngestController.PATH)))
                                             .header (IngestController.HEADER_X_TOKEN, sToken)
@@ -156,8 +164,8 @@ public final class IngestEndToEndTest extends AbstractWebAppTest
   {
     final CollectorJdbcConfiguration aJdbcConfig = new CollectorJdbcConfiguration (CollectorConfig.getConfig ());
     try (final Connection aConnection = DriverManager.getConnection (aJdbcConfig.getJdbcUrl (),
-                                                                    aJdbcConfig.getJdbcUser (),
-                                                                    aJdbcConfig.getJdbcPassword ());
+                                                                     aJdbcConfig.getJdbcUser (),
+                                                                     aJdbcConfig.getJdbcPassword ());
          final Statement aStatement = aConnection.createStatement ())
     {
       aStatement.execute (sSQL);
@@ -170,7 +178,9 @@ public final class IngestEndToEndTest extends AbstractWebAppTest
     final IItemManager aItemMgr = CollectorDBManager.getItemMgr ();
     try (final PeppolReportingBackendHttpClient aClient = _createClient (m_sToken, m_sSourceID, 1))
     {
-      aClient.storeReportingItems (List.of (_item ("i1", EXCHANGE_DT), _item ("i2", EXCHANGE_DT), _item ("i3", EXCHANGE_DT)));
+      aClient.storeReportingItems (List.of (_item ("i1", EXCHANGE_DT),
+                                            _item ("i2", EXCHANGE_DT),
+                                            _item ("i3", EXCHANGE_DT)));
       assertEquals (3, aItemMgr.getItemCount (m_sSourceID));
       assertNotNull (CollectorDBManager.getSourceMgr ().getSourceOfID (m_sSourceID).getLastSubmissionDT ());
 
@@ -183,7 +193,8 @@ public final class IngestEndToEndTest extends AbstractWebAppTest
       aClient.storeReportingItems (List.of (_item ("i2", EXCHANGE_DT.plusDays (2)), _item ("i4", EXCHANGE_DT)));
       assertEquals (4, aItemMgr.getItemCount (m_sSourceID));
       assertTrue (_hasWarning ("sent the item 'i2' again with different content in the fields exchangedt"));
-      assertEquals (EXCHANGE_DT, aItemMgr.getAllItems (m_sSourceID, List.of ("i2")).get ("i2").getItem ().getExchangeDTUTC ());
+      assertEquals (EXCHANGE_DT,
+                    aItemMgr.getAllItems (m_sSourceID, List.of ("i2")).get ("i2").getItem ().getExchangeDTUTC ());
     }
   }
 
@@ -226,7 +237,8 @@ public final class IngestEndToEndTest extends AbstractWebAppTest
                                                             .c2ID ("PDE000001")
                                                             .c3ID ("POP000999")
                                                             .docTypeIDScheme ("busdox-docid-qns")
-                                                            .docTypeIDValue (TestItems.createItem (EXCHANGE_DT).getDocTypeIDValue ())
+                                                            .docTypeIDValue (TestItems.createItem (EXCHANGE_DT)
+                                                                                      .getDocTypeIDValue ())
                                                             .processIDScheme ("cenbii-procid-ubl")
                                                             .processIDValue ("urn:fdc:peppol.eu:2017:poacc:billing:01:1.0")
                                                             .transportProtocol ("peppol-transport-as4-v2_0")
@@ -238,7 +250,8 @@ public final class IngestEndToEndTest extends AbstractWebAppTest
                           "application/json",
                           PeppolReportingEnvelopeJsonHelper.toJsonString (new PeppolReportingEnvelope (SEAT_ID,
                                                                                                        m_sSourceID,
-                                                                                                       List.of (_item ("k2", EXCHANGE_DT),
+                                                                                                       List.of (_item ("k2",
+                                                                                                                       EXCHANGE_DT),
                                                                                                                 new PeppolReportingItemWithID ("k3",
                                                                                                                                                aForeign)))));
     assertEquals (400, aResponse.statusCode (), aResponse.body ());
@@ -255,7 +268,8 @@ public final class IngestEndToEndTest extends AbstractWebAppTest
     try (final PeppolReportingBackendHttpClient aClient = _createClient (m_sToken + "x", m_sSourceID, 3))
     {
       final PeppolReportingBackendException ex = assertThrows (PeppolReportingBackendException.class,
-                                                               () -> aClient.storeReportingItems (List.of (_item ("x1", EXCHANGE_DT))));
+                                                               () -> aClient.storeReportingItems (List.of (_item ("x1",
+                                                                                                                  EXCHANGE_DT))));
       assertTrue (ex.getMessage ().contains ("unexpected HTTP status code 401"), ex.getMessage ());
     }
 
@@ -264,7 +278,8 @@ public final class IngestEndToEndTest extends AbstractWebAppTest
     try (final PeppolReportingBackendHttpClient aClient = _createClient (m_sToken, m_sSourceID, 3))
     {
       final PeppolReportingBackendException ex = assertThrows (PeppolReportingBackendException.class,
-                                                               () -> aClient.storeReportingItems (List.of (_item ("x1", EXCHANGE_DT))));
+                                                               () -> aClient.storeReportingItems (List.of (_item ("x1",
+                                                                                                                  EXCHANGE_DT))));
       assertTrue (ex.getMessage ().contains ("unexpected HTTP status code 401"), ex.getMessage ());
     }
     assertTrue (CollectorDBManager.getSourceMgr ().updateSource (m_sSourceID, "End-to-end", true).isChanged ());
@@ -273,7 +288,8 @@ public final class IngestEndToEndTest extends AbstractWebAppTest
     try (final PeppolReportingBackendHttpClient aClient = _createClient (m_sToken, m_sSourceID + "-other", 3))
     {
       final PeppolReportingBackendException ex = assertThrows (PeppolReportingBackendException.class,
-                                                               () -> aClient.storeReportingItems (List.of (_item ("x1", EXCHANGE_DT))));
+                                                               () -> aClient.storeReportingItems (List.of (_item ("x1",
+                                                                                                                  EXCHANGE_DT))));
       assertTrue (ex.getMessage ().contains ("unexpected HTTP status code 403"), ex.getMessage ());
     }
     assertEquals (0, CollectorDBManager.getItemMgr ().getItemCount (m_sSourceID));
@@ -288,7 +304,8 @@ public final class IngestEndToEndTest extends AbstractWebAppTest
     try (final PeppolReportingBackendHttpClient aClient = _createClient (m_sToken, m_sSourceID, 2))
     {
       final PeppolReportingBackendException ex = assertThrows (PeppolReportingBackendException.class,
-                                                               () -> aClient.storeReportingItems (List.of (_item ("db1", EXCHANGE_DT))));
+                                                               () -> aClient.storeReportingItems (List.of (_item ("db1",
+                                                                                                                  EXCHANGE_DT))));
       assertTrue (ex.getMessage ().contains ("HTTP status code 503 - giving up after 2 attempts"), ex.getMessage ());
     }
     finally
@@ -318,7 +335,7 @@ public final class IngestEndToEndTest extends AbstractWebAppTest
         final CountDownLatch aStart = new CountDownLatch (1);
         final List <Future <?>> aFutures = new ArrayList <> ();
         for (final PeppolReportingBackendHttpClient aClient : List.of (aClient1, aClient2))
-          aFutures.add (aExecutor.submit ( () -> {
+          aFutures.add (aExecutor.submit (() -> {
             aStart.await ();
             aClient.storeReportingItems (aItems);
             return null;
@@ -339,9 +356,9 @@ public final class IngestEndToEndTest extends AbstractWebAppTest
   public void testTransportErrors () throws Exception
   {
     final String sEnvelope = PeppolReportingEnvelopeJsonHelper.toJsonString (new PeppolReportingEnvelope (SEAT_ID,
-                                                                                                         m_sSourceID,
-                                                                                                         List.of (_item ("h1",
-                                                                                                                         EXCHANGE_DT))));
+                                                                                                          m_sSourceID,
+                                                                                                          List.of (_item ("h1",
+                                                                                                                          EXCHANGE_DT))));
     // Not JSON
     assertEquals (415, _postRaw (m_sToken, "text/plain", sEnvelope).statusCode ());
 

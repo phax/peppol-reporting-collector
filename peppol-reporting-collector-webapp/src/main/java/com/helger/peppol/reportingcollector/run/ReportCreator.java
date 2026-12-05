@@ -42,8 +42,8 @@ import com.helger.peppol.reportingsupport.PeppolReportStoringResult;
 import com.helger.peppol.reportingsupport.PeppolReportingSupport;
 
 /**
- * Builds a TSR or EUSR from the stored items with the accumulators of peppol-reporting, exactly like
- * <code>APPeppolReportHelper</code> of phoss AP, and validates and stores it with
+ * Builds a TSR or EUSR from the stored items with the accumulators of peppol-reporting, exactly
+ * like <code>APPeppolReportHelper</code> of phoss AP, and validates and stores it with
  * <code>PeppolReportingSupport</code> (ADR 0008). The cut-off is the highest receive time of the
  * items of the period when the creation starts (ADR 0011).
  *
@@ -63,8 +63,8 @@ public final class ReportCreator implements IReportCreator
    * @param aReportStorage
    *        The report storage. May not be <code>null</code>.
    * @param sSeatID
-   *        The Seat ID of the deployment, the reporting service provider of the reports. May neither
-   *        be <code>null</code> nor empty.
+   *        The Seat ID of the deployment, the reporting service provider of the reports. May
+   *        neither be <code>null</code> nor empty.
    */
   public ReportCreator (@NonNull final IItemManager aItemMgr,
                         @NonNull final IPeppolReportStorage aReportStorage,

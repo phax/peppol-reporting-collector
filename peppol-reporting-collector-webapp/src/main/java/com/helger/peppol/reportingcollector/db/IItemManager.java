@@ -50,9 +50,9 @@ public interface IItemManager
    *        empty.
    * @param aItems
    *        The items of the envelope. May not be <code>null</code>.
-   * @return The result, or <code>null</code> if storing failed and nothing was stored (e.g. database
-   *         not reachable). An item ID that occurs twice in one envelope is a duplicate the second
-   *         time.
+   * @return The result, or <code>null</code> if storing failed and nothing was stored (e.g.
+   *         database not reachable). An item ID that occurs twice in one envelope is a duplicate
+   *         the second time.
    */
   @Nullable
   StoreItemsResult storeItems (@NonNull @Nonempty String sSourceID, @NonNull List <CollectorItem> aItems);
@@ -104,8 +104,9 @@ public interface IItemManager
   OffsetDateTime getMaxReceivedDT (@NonNull LocalDate aStartDateIncl, @NonNull LocalDate aEndDateIncl);
 
   /**
-   * Pass every item with an exchange date in the provided range to the consumer, while the result is
-   * read. This is the read access of the report creation (<code>IPeppolReportingItemReader</code>).
+   * Pass every item with an exchange date in the provided range to the consumer, while the result
+   * is read. This is the read access of the report creation
+   * (<code>IPeppolReportingItemReader</code>).
    *
    * @param aStartDateIncl
    *        The first day, inclusive, UTC. May not be <code>null</code>.

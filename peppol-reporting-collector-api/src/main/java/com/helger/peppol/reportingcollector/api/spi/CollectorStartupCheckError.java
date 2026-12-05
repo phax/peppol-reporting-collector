@@ -85,8 +85,7 @@ public final class CollectorStartupCheckError
    * @return The finding at warning level - it does not prevent the start. Never <code>null</code>.
    */
   @NonNull
-  public static IError createWarning (@NonNull @Nonempty final String sCheckName,
-                                      @NonNull @Nonempty final String sText)
+  public static IError createWarning (@NonNull @Nonempty final String sCheckName, @NonNull @Nonempty final String sText)
   {
     ValueEnforcer.notEmpty (sCheckName, "CheckName");
     ValueEnforcer.notEmpty (sText, "Text");

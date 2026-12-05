@@ -192,7 +192,8 @@ public final class ItemManagerJdbcTest
                                                                                                ZoneOffset.UTC)))));
 
     final List <PeppolReportingItem> aRead = new ArrayList <> ();
-    assertTrue (aMgr.forEachItem (LocalDate.of (2020, 3, 1), LocalDate.of (2020, 3, 31), null, aRead::add).isSuccess ());
+    assertTrue (aMgr.forEachItem (LocalDate.of (2020, 3, 1), LocalDate.of (2020, 3, 31), null, aRead::add)
+                    .isSuccess ());
     assertEquals (3, aRead.size ());
     for (final PeppolReportingItem aItem : aRead)
     {
@@ -265,7 +266,8 @@ public final class ItemManagerJdbcTest
       assertNotNull (aMgr.storeItems ("src-cut", List.of (TestItems.createCollectorItem ("c3", aExchangeDT))));
       // Another period does not count
       assertNotNull (aMgr.storeItems ("src-cut",
-                                      List.of (TestItems.createCollectorItem ("c4", OffsetDateTime.parse ("2026-12-01T00:00:00Z")))));
+                                      List.of (TestItems.createCollectorItem ("c4",
+                                                                              OffsetDateTime.parse ("2026-12-01T00:00:00Z")))));
 
       final List <PeppolReportingItem> aRead = new ArrayList <> ();
       assertTrue (aMgr.forEachItem (aStart, aEnd, aCutOff, aRead::add).isSuccess ());

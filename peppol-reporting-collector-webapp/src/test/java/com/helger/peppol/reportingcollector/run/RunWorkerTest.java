@@ -65,8 +65,11 @@ public final class RunWorkerTest
     m_aClock = new MutableClock (NOW);
     m_aTestDB = new TestDatabase (m_aClock);
     m_aRunMgr = m_aTestDB.getDatabase ().getRunMgr ();
-    assertTrue (m_aRunMgr.createRunIfAbsent (PERIOD, EPeppolReportType.TSR_V10, 1, false, CollectorRun.CREATED_BY_SCHEDULER)
-                         .isChanged ());
+    assertTrue (m_aRunMgr.createRunIfAbsent (PERIOD,
+                                             EPeppolReportType.TSR_V10,
+                                             1,
+                                             false,
+                                             CollectorRun.CREATED_BY_SCHEDULER).isChanged ());
   }
 
   @AfterEach
@@ -99,7 +102,9 @@ public final class RunWorkerTest
   public void testValidReportCreatesRun ()
   {
     assertNotNull (m_aTestDB.getDatabase ().getSourceMgr ().createSource ("src", "src", "hash"));
-    assertNotNull (m_aTestDB.getDatabase ().getItemMgr ().storeItems ("src", VariedTestItems.createCollectorItems (PERIOD, 20, "i")));
+    assertNotNull (m_aTestDB.getDatabase ()
+                            .getItemMgr ()
+                            .storeItems ("src", VariedTestItems.createCollectorItems (PERIOD, 20, "i")));
     assertTrue (m_aRunMgr.createRunIfAbsent (PERIOD, EPeppolReportType.EUSR_V11, 1, true, "admin").isChanged ());
 
     final RunWorker aWorker = new RunWorker (m_aRunMgr,
@@ -122,7 +127,9 @@ public final class RunWorkerTest
       assertNull (aRun.getLeaseOwner ());
       assertNull (aRun.getLastError ());
       assertEquals (0, aRun.getAttemptCount ());
-      final PeppolReportData aReport = m_aTestDB.getDatabase ().getReportStorage ().getPeppolReport (aRun.getReportID ());
+      final PeppolReportData aReport = m_aTestDB.getDatabase ()
+                                                .getReportStorage ()
+                                                .getPeppolReport (aRun.getReportID ());
       assertNotNull (aReport);
       assertEquals (eReportType, aReport.getReportType ());
       assertTrue (aReport.isReportValid ());
@@ -132,10 +139,12 @@ public final class RunWorkerTest
   @Test
   public void testInvalidReportIsFinal ()
   {
-    _processWith ( (p, t) -> new ReportCreationResult (new PeppolReportStoringResult (EPeppolReportStoringState.INVALID_STORED, "42"),
-                                                       3,
-                                                       null,
-                                                       "TSR Schematron error: something"));
+    _processWith ((p, t) -> new ReportCreationResult (new PeppolReportStoringResult (
+                                                                                     EPeppolReportStoringState.INVALID_STORED,
+                                                                                     "42"),
+                                                      3,
+                                                      null,
+                                                      "TSR Schematron error: something"));
     final CollectorRun aRun = _getRun ();
     assertEquals (ERunState.INVALID, aRun.getState ());
     assertEquals ("42", aRun.getReportID ());
@@ -145,9 +154,10 @@ public final class RunWorkerTest
     assertNull (aRun.getLeaseOwner ());
     // Never claimed again
     m_aClock.advance (Duration.ofDays (1));
-    assertFalse (new RunWorker (m_aRunMgr, (p, t) -> {
-      throw new IllegalStateException ("Must not be called");
-    }, INSTANCE, LEASE).processNextDueRun ());
+    assertFalse (new RunWorker (m_aRunMgr,
+                                (p, t) -> { throw new IllegalStateException ("Must not be called"); },
+                                INSTANCE,
+                                LEASE).processNextDueRun ());
   }
 
   private void _assertStepFailed (final int nAttemptCount, final String sError, final Duration aDelay)
@@ -165,39 +175,42 @@ public final class RunWorkerTest
   public void testFailuresAreRetriedWithBackOff ()
   {
     // Not serialised
-    _processWith ( (p, t) -> new ReportCreationResult (new PeppolReportStoringResult (EPeppolReportStoringState.SERIALISATION_FAILED,
-                                                                                      null),
-                                                       3,
-                                                       null,
-                                                       "Failed to serialise TSR 2026-11 to XML"));
-    _assertStepFailed (1, "The report could not be serialised\nFailed to serialise TSR 2026-11 to XML", Duration.ofMinutes (1));
+    _processWith ((p, t) -> new ReportCreationResult (new PeppolReportStoringResult (
+                                                                                     EPeppolReportStoringState.SERIALISATION_FAILED,
+                                                                                     null),
+                                                      3,
+                                                      null,
+                                                      "Failed to serialise TSR 2026-11 to XML"));
+    _assertStepFailed (1,
+                       "The report could not be serialised\nFailed to serialise TSR 2026-11 to XML",
+                       Duration.ofMinutes (1));
 
     // Not due before the back-off ends
-    assertFalse (new RunWorker (m_aRunMgr, (p, t) -> {
-      throw new IllegalStateException ("Must not be called");
-    }, INSTANCE, LEASE).processNextDueRun ());
+    assertFalse (new RunWorker (m_aRunMgr,
+                                (p, t) -> { throw new IllegalStateException ("Must not be called"); },
+                                INSTANCE,
+                                LEASE).processNextDueRun ());
 
     // Not stored
     m_aClock.advance (Duration.ofMinutes (1));
-    _processWith ( (p, t) -> new ReportCreationResult (new PeppolReportStoringResult (EPeppolReportStoringState.STORAGE_FAILED, null),
-                                                       3,
-                                                       null,
-                                                       null));
+    _processWith ((p, t) -> new ReportCreationResult (new PeppolReportStoringResult (
+                                                                                     EPeppolReportStoringState.STORAGE_FAILED,
+                                                                                     null), 3, null, null));
     _assertStepFailed (2, "The report could not be stored", Duration.ofMinutes (2));
 
     // The items cannot be read
     m_aClock.advance (Duration.ofMinutes (2));
-    _processWith ( (p, t) -> {
-      throw new IllegalStateException ("Database down");
-    });
+    _processWith ((p, t) -> { throw new IllegalStateException ("Database down"); });
     _assertStepFailed (3, "Failed to create the report: Database down", Duration.ofMinutes (4));
 
     // Finally it works
     m_aClock.advance (Duration.ofMinutes (4));
-    _processWith ( (p, t) -> new ReportCreationResult (new PeppolReportStoringResult (EPeppolReportStoringState.VALID_STORED, "7"),
-                                                       3,
-                                                       OffsetDateTime.parse ("2026-12-01T00:00:00Z"),
-                                                       null));
+    _processWith ((p, t) -> new ReportCreationResult (new PeppolReportStoringResult (
+                                                                                     EPeppolReportStoringState.VALID_STORED,
+                                                                                     "7"),
+                                                      3,
+                                                      OffsetDateTime.parse ("2026-12-01T00:00:00Z"),
+                                                      null));
     final CollectorRun aRun = _getRun ();
     assertEquals (ERunState.CREATED, aRun.getState ());
     assertEquals ("7", aRun.getReportID ());
@@ -211,10 +224,13 @@ public final class RunWorkerTest
   public void testLostLeaseDoesNotWrite ()
   {
     // The creation takes longer than the lease, and another instance takes the run over meanwhile
-    _processWith ( (p, t) -> {
+    _processWith ((p, t) -> {
       m_aClock.advance (LEASE.plusSeconds (1));
       assertNotNull (m_aRunMgr.claimNextDueRun ("instance-b", LEASE, EnumSet.of (ERunState.PLANNED)));
-      return new ReportCreationResult (new PeppolReportStoringResult (EPeppolReportStoringState.VALID_STORED, "8"), 0, null, null);
+      return new ReportCreationResult (new PeppolReportStoringResult (EPeppolReportStoringState.VALID_STORED, "8"),
+                                       0,
+                                       null,
+                                       null);
     });
     CollectorRun aRun = _getRun ();
     assertEquals (ERunState.PLANNED, aRun.getState ());
@@ -223,7 +239,7 @@ public final class RunWorkerTest
 
     // The same for a failure
     m_aClock.advance (LEASE.plusSeconds (1));
-    _processWith ( (p, t) -> {
+    _processWith ((p, t) -> {
       m_aClock.advance (LEASE.plusSeconds (1));
       assertNotNull (m_aRunMgr.claimNextDueRun ("instance-b", LEASE, EnumSet.of (ERunState.PLANNED)));
       throw new IllegalStateException ("Too slow");

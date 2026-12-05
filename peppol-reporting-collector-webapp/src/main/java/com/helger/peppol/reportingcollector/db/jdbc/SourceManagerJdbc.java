@@ -106,7 +106,8 @@ public class SourceManagerJdbc extends AbstractCollectorJdbcManager implements I
                                                                  " SET " +
                                                                  sSetClause +
                                                                  " WHERE source_id=?" +
-                                                                 (sExtraCondition == null ? "" : " AND " + sExtraCondition),
+                                                                 (sExtraCondition == null ? ""
+                                                                                          : " AND " + sExtraCondition),
                                                                  new ConstantPreparedStatementDataProvider (aValues));
     if (nUpdated < 0)
       LOGGER.warn ("Failed to " + sWhat + " of source '" + sSourceID + "' - see the preceding log");
@@ -177,14 +178,21 @@ public class SourceManagerJdbc extends AbstractCollectorJdbcManager implements I
   }
 
   @NonNull
-  public EChange updateSource (@Nullable final String sSourceID, @NonNull final String sDisplayName, final boolean bEnabled)
+  public EChange updateSource (@Nullable final String sSourceID,
+                               @NonNull final String sDisplayName,
+                               final boolean bEnabled)
   {
     ValueEnforcer.notNull (sDisplayName, "DisplayName");
     ValueEnforcer.isTrue (sDisplayName.length () <= CollectorSource.MAX_LEN_DISPLAY_NAME,
                           () -> "DisplayName is longer than " + CollectorSource.MAX_LEN_DISPLAY_NAME + " characters");
     if (StringHelper.isEmpty (sSourceID))
       return EChange.UNCHANGED;
-    return _update (sSourceID, "update the settings", "display_name=?, enabled=?", null, sDisplayName, Boolean.valueOf (bEnabled));
+    return _update (sSourceID,
+                    "update the settings",
+                    "display_name=?, enabled=?",
+                    null,
+                    sDisplayName,
+                    Boolean.valueOf (bEnabled));
   }
 
   @NonNull

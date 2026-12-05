@@ -51,7 +51,8 @@ public interface IRunManager
    * @param nGeneration
    *        The generation, 1 for the regular report. Must be &gt; 0.
    * @param bHold
-   *        <code>true</code> to stop at {@link ERunState#CREATED} until an operator releases the run.
+   *        <code>true</code> to stop at {@link ERunState#CREATED} until an operator releases the
+   *        run.
    * @param sCreatedBy
    *        <code>scheduler</code> or the ID of the UI user. May neither be <code>null</code> nor
    *        empty.
@@ -150,9 +151,9 @@ public interface IRunManager
   EChange releaseLease (long nID, @NonNull @Nonempty String sLeaseOwner);
 
   /**
-   * Record the report stored for a run in state {@link ERunState#PLANNED} that the caller holds, and
-   * release the lease. The next attempt and the error are reset, except for the errors of an invalid
-   * report.
+   * Record the report stored for a run in state {@link ERunState#PLANNED} that the caller holds,
+   * and release the lease. The next attempt and the error are reset, except for the errors of an
+   * invalid report.
    *
    * @param nID
    *        The run ID.
@@ -165,8 +166,8 @@ public interface IRunManager
    * @param nItemCount
    *        The number of items read for the report. Must be &ge; 0.
    * @param aItemsUntilDT
-   *        The highest receive time of the items included. May be <code>null</code> if there were no
-   *        items.
+   *        The highest receive time of the items included. May be <code>null</code> if there were
+   *        no items.
    * @param sError
    *        The validation errors of an invalid report. May be <code>null</code>.
    * @return {@link EChange#CHANGED} if the run was updated, {@link EChange#UNCHANGED} if the caller

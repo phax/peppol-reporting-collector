@@ -57,9 +57,9 @@ public final class CollectorJdbcDatabaseTest
 
       // The report storage is set up in its own schema
       final List <PeppolReportInfo> aReports = new ArrayList <> ();
-      assertTrue (aDB.getReportStorage ().forEachPeppolReportInfo (YearMonth.of (2026, 11),
-                                                                    EPeppolReportType.TSR_V10,
-                                                                    aReports::add).isSuccess ());
+      assertTrue (aDB.getReportStorage ()
+                     .forEachPeppolReportInfo (YearMonth.of (2026, 11), EPeppolReportType.TSR_V10, aReports::add)
+                     .isSuccess ());
       assertEquals (0, aReports.size ());
 
       // The own history table name
