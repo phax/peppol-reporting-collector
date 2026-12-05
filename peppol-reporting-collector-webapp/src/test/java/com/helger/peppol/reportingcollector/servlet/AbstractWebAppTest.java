@@ -54,6 +54,8 @@ public abstract class AbstractWebAppTest
       System.setProperty ("global.datapath", Files.createTempDirectory ("peppol-reporting-collector-test").toString () + "/");
       // The Seat ID is mandatory (startup check "seat-id")
       System.setProperty ("peppol.collector.seatid", SEAT_ID);
+      // The tests process the runs themselves
+      System.setProperty ("peppol.collector.worker.enabled", "false");
     }
     catch (final IOException ex)
     {

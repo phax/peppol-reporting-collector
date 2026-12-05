@@ -17,6 +17,7 @@
 package com.helger.peppol.reportingcollector.db;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Consumer;
@@ -88,6 +89,21 @@ public interface IItemManager
                                                    @NonNull Collection <String> aItemIDs);
 
   /**
+   * Get the highest receive time of the items with an exchange date in the provided range. This is
+   * the cut-off of a report: everything received later is a late item (ADR 0011).
+   *
+   * @param aStartDateIncl
+   *        The first day, inclusive, UTC. May not be <code>null</code>.
+   * @param aEndDateIncl
+   *        The last day, inclusive, UTC. May not be <code>null</code>.
+   * @return The highest receive time, or <code>null</code> if there is no item in the range.
+   * @throws CollectorDBException
+   *         if the database could not be read
+   */
+  @Nullable
+  OffsetDateTime getMaxReceivedDT (@NonNull LocalDate aStartDateIncl, @NonNull LocalDate aEndDateIncl);
+
+  /**
    * Pass every item with an exchange date in the provided range to the consumer, while the result is
    * read. This is the read access of the report creation (<code>IPeppolReportingItemReader</code>).
    *
@@ -95,6 +111,9 @@ public interface IItemManager
    *        The first day, inclusive, UTC. May not be <code>null</code>.
    * @param aEndDateIncl
    *        The last day, inclusive, UTC. May not be <code>null</code>.
+   * @param aReceivedUntilIncl
+   *        Only items received at or before this time are passed on. May be <code>null</code> to
+   *        pass on all items of the range.
    * @param aConsumer
    *        The consumer of the items. May not be <code>null</code>.
    * @return {@link ESuccess#FAILURE} if the items could not be read completely.
@@ -102,5 +121,6 @@ public interface IItemManager
   @NonNull
   ESuccess forEachItem (@NonNull LocalDate aStartDateIncl,
                         @NonNull LocalDate aEndDateIncl,
+                        @Nullable OffsetDateTime aReceivedUntilIncl,
                         @NonNull Consumer <? super PeppolReportingItem> aConsumer);
 }

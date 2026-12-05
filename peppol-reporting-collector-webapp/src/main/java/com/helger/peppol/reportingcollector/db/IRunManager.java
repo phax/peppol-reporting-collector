@@ -17,6 +17,7 @@
 package com.helger.peppol.reportingcollector.db;
 
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.util.Set;
 
@@ -94,6 +95,16 @@ public interface IRunManager
   ICommonsList <CollectorRun> getAllRunsOfPeriod (@NonNull YearMonth aPeriod);
 
   /**
+   * @param nMaxCount
+   *        The maximum number of runs to return. Must be &gt; 0.
+   * @return The runs of the newest periods first, within a period ordered by report type and the
+   *         newest generation first. Never <code>null</code>.
+   */
+  @NonNull
+  @ReturnsMutableCopy
+  ICommonsList <CollectorRun> getAllRuns (int nMaxCount);
+
+  /**
    * Claim one due run: a run in one of the provided states, without a valid lease and whose next
    * attempt is due. Exactly one of several concurrent callers gets a run.
    *
@@ -137,4 +148,57 @@ public interface IRunManager
    */
   @NonNull
   EChange releaseLease (long nID, @NonNull @Nonempty String sLeaseOwner);
+
+  /**
+   * Record the report stored for a run in state {@link ERunState#PLANNED} that the caller holds, and
+   * release the lease. The next attempt and the error are reset, except for the errors of an invalid
+   * report.
+   *
+   * @param nID
+   *        The run ID.
+   * @param sLeaseOwner
+   *        The ID of the holding instance. May neither be <code>null</code> nor empty.
+   * @param eNewState
+   *        {@link ERunState#CREATED} or {@link ERunState#INVALID}. May not be <code>null</code>.
+   * @param sReportID
+   *        The storage ID of the report. May neither be <code>null</code> nor empty.
+   * @param nItemCount
+   *        The number of items read for the report. Must be &ge; 0.
+   * @param aItemsUntilDT
+   *        The highest receive time of the items included. May be <code>null</code> if there were no
+   *        items.
+   * @param sError
+   *        The validation errors of an invalid report. May be <code>null</code>.
+   * @return {@link EChange#CHANGED} if the run was updated, {@link EChange#UNCHANGED} if the caller
+   *         does not hold the lease any more or the run is not in state PLANNED.
+   */
+  @NonNull
+  EChange setReportStored (long nID,
+                           @NonNull @Nonempty String sLeaseOwner,
+                           @NonNull ERunState eNewState,
+                           @NonNull @Nonempty String sReportID,
+                           int nItemCount,
+                           @Nullable OffsetDateTime aItemsUntilDT,
+                           @Nullable String sError);
+
+  /**
+   * Record a failed step of a run that the caller holds: the attempt count is increased, the error
+   * and the time of the next attempt are set and the lease is released. The state is not changed.
+   *
+   * @param nID
+   *        The run ID.
+   * @param sLeaseOwner
+   *        The ID of the holding instance. May neither be <code>null</code> nor empty.
+   * @param sError
+   *        The reason. May neither be <code>null</code> nor empty.
+   * @param aRetryDelay
+   *        The time from now until the next attempt. Must not be negative.
+   * @return {@link EChange#CHANGED} if the run was updated, {@link EChange#UNCHANGED} if the caller
+   *         does not hold the lease any more.
+   */
+  @NonNull
+  EChange setStepFailed (long nID,
+                         @NonNull @Nonempty String sLeaseOwner,
+                         @NonNull @Nonempty String sError,
+                         @NonNull Duration aRetryDelay);
 }

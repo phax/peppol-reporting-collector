@@ -153,8 +153,9 @@ public final class MenuSecure
     final IMenuObjectFilter aFilterAdmin = new MenuObjectFilterUserHasRole (CApp.ROLE_ADMIN_ID);
 
     aMenuTree.createRootItem (new PageSecureStart (CMenuSecure.MENU_START));
-    // Visible to every user; changes need the admin role, see the page
+    // Visible to every user; changes need the admin role, see the pages
     aMenuTree.createRootItem (new PageSecureSources (CMenuSecure.MENU_SOURCES));
+    aMenuTree.createRootItem (new PageSecureRuns (CMenuSecure.MENU_RUNS));
 
     // Account of the current user
     {

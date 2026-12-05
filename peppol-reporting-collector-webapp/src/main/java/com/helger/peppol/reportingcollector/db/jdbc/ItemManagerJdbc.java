@@ -16,6 +16,7 @@
  */
 package com.helger.peppol.reportingcollector.db.jdbc;
 
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -257,14 +258,49 @@ public class ItemManagerJdbc extends AbstractCollectorJdbcManager implements IIt
   }
 
   @NonNull
-  public ESuccess forEachItem (@NonNull final LocalDate aStartDateIncl,
-                               @NonNull final LocalDate aEndDateIncl,
-                               @NonNull final Consumer <? super PeppolReportingItem> aConsumer)
+  private static ConstantPreparedStatementDataProvider _getRangeParams (@NonNull final LocalDate aStartDateIncl,
+                                                                       @NonNull final LocalDate aEndDateIncl,
+                                                                       @Nullable final OffsetDateTime aReceivedUntilIncl)
   {
     ValueEnforcer.notNull (aStartDateIncl, "StartDateIncl");
     ValueEnforcer.notNull (aEndDateIncl, "EndDateIncl");
     ValueEnforcer.isTrue ( () -> !aEndDateIncl.isBefore (aStartDateIncl), "EndDateIncl must not be before StartDateIncl");
+
+    final Timestamp aStart = DBValueHelper.toTimestamp (aStartDateIncl.atStartOfDay ());
+    final Timestamp aEndExcl = DBValueHelper.toTimestamp (aEndDateIncl.plusDays (1).atStartOfDay ());
+    if (aReceivedUntilIncl == null)
+      return new ConstantPreparedStatementDataProvider (aStart, aEndExcl);
+    return new ConstantPreparedStatementDataProvider (aStart, aEndExcl, toDB (aReceivedUntilIncl));
+  }
+
+  @Nullable
+  public OffsetDateTime getMaxReceivedDT (@NonNull final LocalDate aStartDateIncl, @NonNull final LocalDate aEndDateIncl)
+  {
+    final Wrapper <DBResultRow> aRow = new Wrapper <> ();
+    final ESuccess eSuccess = newExecutor ().querySingle ("SELECT MAX(received_dt) FROM " +
+                                                          m_sTableName +
+                                                          " WHERE exchangedt >= ? AND exchangedt < ?",
+                                                          _getRangeParams (aStartDateIncl, aEndDateIncl, null),
+                                                          aRow::set);
+    if (eSuccess.isFailure ())
+      throw new CollectorDBException ("Failed to read the highest receive time of the items between " +
+                                      aStartDateIncl +
+                                      " and " +
+                                      aEndDateIncl +
+                                      " - see the preceding log");
+    return aRow.isSet () ? fromDB (aRow.get ().getAsLocalDateTime (0)) : null;
+  }
+
+  @NonNull
+  public ESuccess forEachItem (@NonNull final LocalDate aStartDateIncl,
+                               @NonNull final LocalDate aEndDateIncl,
+                               @Nullable final OffsetDateTime aReceivedUntilIncl,
+                               @NonNull final Consumer <? super PeppolReportingItem> aConsumer)
+  {
     ValueEnforcer.notNull (aConsumer, "Consumer");
+    final ConstantPreparedStatementDataProvider aParams = _getRangeParams (aStartDateIncl,
+                                                                          aEndDateIncl,
+                                                                          aReceivedUntilIncl);
 
     // Map each row while the ResultSet is open and pass it on directly. The DBExecutor turns all
     // exceptions into a failure, so remember the one of the consumer to re-throw it afterwards.
@@ -286,10 +322,9 @@ public class ItemManagerJdbc extends AbstractCollectorJdbcManager implements IIt
                                                   ITEM_COLS +
                                                   " FROM " +
                                                   m_sTableName +
-                                                  " WHERE exchangedt >= ? AND exchangedt < ?",
-                                                  new ConstantPreparedStatementDataProvider (DBValueHelper.toTimestamp (aStartDateIncl.atStartOfDay ()),
-                                                                                             DBValueHelper.toTimestamp (aEndDateIncl.plusDays (1)
-                                                                                                                                    .atStartOfDay ())),
+                                                  " WHERE exchangedt >= ? AND exchangedt < ?" +
+                                                  (aReceivedUntilIncl == null ? "" : " AND received_dt <= ?"),
+                                                  aParams,
                                                   aRowCallback);
     if (aConsumerEx.isSet ())
       throw aConsumerEx.get ();

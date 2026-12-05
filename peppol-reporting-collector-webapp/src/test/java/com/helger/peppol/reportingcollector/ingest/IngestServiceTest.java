@@ -345,8 +345,14 @@ public final class IngestServiceTest
         throw new UnsupportedOperationException ();
       }
 
+      public OffsetDateTime getMaxReceivedDT (final LocalDate aStartDateIncl, final LocalDate aEndDateIncl)
+      {
+        throw new UnsupportedOperationException ();
+      }
+
       public ESuccess forEachItem (final LocalDate aStartDateIncl,
                                    final LocalDate aEndDateIncl,
+                                   final OffsetDateTime aReceivedUntilIncl,
                                    final Consumer <? super PeppolReportingItem> aConsumer)
       {
         throw new UnsupportedOperationException ();

@@ -28,6 +28,7 @@ public final class CMenuSecure
 {
   public static final String MENU_START = "start";
   public static final String MENU_SOURCES = "sources";
+  public static final String MENU_RUNS = "runs";
 
   public static final String MENU_ACCOUNT = "account";
   public static final String MENU_ACCOUNT_CHANGE_PASSWORD = "account_change_password";

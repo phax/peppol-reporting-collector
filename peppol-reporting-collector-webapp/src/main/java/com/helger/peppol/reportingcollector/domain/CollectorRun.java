@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.builder.IBuilder;
 import com.helger.base.enforce.ValueEnforcer;
+import com.helger.base.id.IHasID;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.peppol.reportingcollector.api.spi.EReportDeliveryStatus;
 import com.helger.peppol.reportingsupport.EPeppolReportType;
@@ -35,7 +36,7 @@ import com.helger.peppol.reportingsupport.EPeppolReportType;
  * @author Philip Helger
  */
 @Immutable
-public final class CollectorRun
+public final class CollectorRun implements IHasID <String>
 {
   public static final int MAX_LEN_SENDING_PROFILE = 64;
   public static final int MAX_LEN_CREATED_BY = 64;
@@ -105,9 +106,18 @@ public final class CollectorRun
   /**
    * @return The technical ID of the run.
    */
-  public long getID ()
+  public long getRunID ()
   {
     return m_nID;
+  }
+
+  /**
+   * @return The technical ID of the run as a string, e.g. for the UI. Never <code>null</code>.
+   */
+  @NonNull
+  public String getID ()
+  {
+    return Long.toString (m_nID);
   }
 
   /**

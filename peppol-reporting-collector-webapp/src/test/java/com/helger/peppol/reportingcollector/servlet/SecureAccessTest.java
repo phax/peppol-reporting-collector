@@ -99,7 +99,7 @@ public final class SecureAccessTest extends AbstractWebAppTest
 
   /**
    * @return The IDs of all menu items of the secure application that need the admin role: all except
-   *         start, account and sources
+   *         start, account, sources and runs
    */
   private static List <String> _getAdminPageIDs ()
   {
@@ -108,7 +108,8 @@ public final class SecureAccessTest extends AbstractWebAppTest
       if (aObj instanceof final IMenuItemPage aPage &&
           !aPage.getID ().startsWith ("start") &&
           !aPage.getID ().startsWith ("account") &&
-          !aPage.getID ().equals (CMenuSecure.MENU_SOURCES))
+          !aPage.getID ().equals (CMenuSecure.MENU_SOURCES) &&
+          !aPage.getID ().equals (CMenuSecure.MENU_RUNS))
         ret.add (aObj.getID ());
     });
     return ret;

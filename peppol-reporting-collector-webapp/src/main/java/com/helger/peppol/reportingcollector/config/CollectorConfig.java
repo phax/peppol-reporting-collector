@@ -16,17 +16,24 @@
  */
 package com.helger.peppol.reportingcollector.config;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.time.Duration;
+
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.convert.DurationStyle;
 import org.springframework.util.unit.DataSize;
 
 import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.debug.GlobalDebug;
 import com.helger.base.string.StringHelper;
+import com.helger.base.string.StringHex;
 import com.helger.config.ConfigFactory;
 import com.helger.config.IConfig;
+import com.helger.security.random.VerySecureRandom;
 
 /**
  * Typed access to the configuration as contained in the <code>application.properties</code> file,
@@ -43,6 +50,10 @@ public final class CollectorConfig
   public static final long DEFAULT_HSTS_MAX_AGE_SECONDS = 31_536_000L;
   /** The default maximum size of an ingest API request */
   public static final DataSize DEFAULT_API_MAX_REQUEST_SIZE = DataSize.ofMegabytes (1);
+  public static final Duration DEFAULT_WORKER_INTERVAL = Duration.ofMinutes (1);
+  public static final Duration DEFAULT_WORKER_LEASE = Duration.ofMinutes (10);
+  /** The maximum length of an instance ID (<code>rc_run.lease_owner</code>) */
+  public static final int MAX_LEN_INSTANCE_ID = 64;
 
   private CollectorConfig ()
   {}
@@ -166,5 +177,97 @@ public final class CollectorConfig
       }
     }
     return DEFAULT_API_MAX_REQUEST_SIZE.toBytes ();
+  }
+
+  @NonNull
+  private static Duration _getPositiveDuration (@NonNull final String sKey, @NonNull final Duration aDefault)
+  {
+    final String sValue = getConfig ().getAsString (sKey);
+    if (StringHelper.isNotEmpty (sValue))
+    {
+      try
+      {
+        final Duration ret = DurationStyle.detectAndParse (sValue.trim ());
+        if (ret.isPositive ())
+          return ret;
+        LOGGER.warn ("The configuration property '" + sKey + "' must be positive - using the default");
+      }
+      catch (final IllegalArgumentException ex)
+      {
+        LOGGER.warn ("The configuration property '" + sKey + "' has the invalid value '" + sValue + "' - using the default");
+      }
+    }
+    return aDefault;
+  }
+
+  /**
+   * @return <code>true</code> if this instance runs the worker loop that processes the runs. Defaults
+   *         to <code>true</code>.
+   */
+  public static boolean isWorkerEnabled ()
+  {
+    return getConfig ().getAsBoolean ("peppol.collector.worker.enabled", true);
+  }
+
+  /**
+   * @return The pause between two passes of the worker loop. Configured in the syntax of Spring Boot,
+   *         e.g. <code>1m</code> or <code>30s</code>. Defaults to 1 minute.
+   */
+  @NonNull
+  public static Duration getWorkerInterval ()
+  {
+    return _getPositiveDuration ("peppol.collector.worker.interval", DEFAULT_WORKER_INTERVAL);
+  }
+
+  /**
+   * @return The lease length of a claimed run. Defaults to 10 minutes.
+   */
+  @NonNull
+  public static Duration getWorkerLease ()
+  {
+    return _getPositiveDuration ("peppol.collector.worker.lease", DEFAULT_WORKER_LEASE);
+  }
+
+  private static final class DefaultInstanceIDHolder
+  {
+    static final String DEFAULT_INSTANCE_ID = _createDefaultInstanceID ();
+
+    @NonNull
+    private static String _createDefaultInstanceID ()
+    {
+      String sHostName;
+      try
+      {
+        sHostName = InetAddress.getLocalHost ().getHostName ();
+      }
+      catch (final UnknownHostException ex)
+      {
+        LOGGER.warn ("Failed to determine the host name - using 'collector' in the instance ID");
+        sHostName = "collector";
+      }
+      final byte [] aRandom = new byte [4];
+      VerySecureRandom.getInstance ().nextBytes (aRandom);
+      final String sSuffix = "-" + StringHex.getHexEncoded (aRandom);
+      return StringHelper.getCutAfterLength (sHostName, MAX_LEN_INSTANCE_ID - sSuffix.length ()) + sSuffix;
+    }
+  }
+
+  /**
+   * @return The ID of this instance, used as the lease owner of the runs (ADR 0010): the configured
+   *         value, else the host name plus a random suffix created at start. Never
+   *         <code>null</code>.
+   */
+  @NonNull
+  public static String getInstanceID ()
+  {
+    final String sKey = "peppol.collector.instance-id";
+    final String sValue = StringHelper.trim (getConfig ().getAsString (sKey));
+    if (StringHelper.isNotEmpty (sValue))
+    {
+      if (sValue.length () <= MAX_LEN_INSTANCE_ID)
+        return sValue;
+      LOGGER.warn ("The configuration property '" + sKey + "' is longer than " + MAX_LEN_INSTANCE_ID + " characters - using the default");
+    }
+    return DefaultInstanceIDHolder.DEFAULT_INSTANCE_ID;
   }
 }

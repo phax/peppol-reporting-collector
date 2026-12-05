@@ -22,6 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -190,7 +192,7 @@ public final class ItemManagerJdbcTest
                                                                                                ZoneOffset.UTC)))));
 
     final List <PeppolReportingItem> aRead = new ArrayList <> ();
-    assertTrue (aMgr.forEachItem (LocalDate.of (2020, 3, 1), LocalDate.of (2020, 3, 31), aRead::add).isSuccess ());
+    assertTrue (aMgr.forEachItem (LocalDate.of (2020, 3, 1), LocalDate.of (2020, 3, 31), null, aRead::add).isSuccess ());
     assertEquals (3, aRead.size ());
     for (final PeppolReportingItem aItem : aRead)
     {
@@ -237,5 +239,41 @@ public final class ItemManagerJdbcTest
     // Other sources are not visible
     assertTrue (aMgr.getAllItems ("src-basic", List.of ("r1", "r2")).isEmpty ());
     assertTrue (aMgr.getAllItems ("src-read", List.of ()).isEmpty ());
+  }
+
+  @Test
+  public void testCutOff () throws Exception
+  {
+    final MutableClock aClock = new MutableClock (Instant.parse ("2026-12-01T00:00:10Z"));
+    try (final TestDatabase aTestDB = new TestDatabase (aClock))
+    {
+      assertNotNull (aTestDB.getDatabase ().getSourceMgr ().createSource ("src-cut", "src-cut", "hash"));
+      final IItemManager aMgr = aTestDB.getDatabase ().getItemMgr ();
+      final LocalDate aStart = LocalDate.of (2026, 11, 1);
+      final LocalDate aEnd = LocalDate.of (2026, 11, 30);
+      final OffsetDateTime aExchangeDT = OffsetDateTime.parse ("2026-11-15T10:00:00Z");
+      assertNull (aMgr.getMaxReceivedDT (aStart, aEnd));
+
+      assertNotNull (aMgr.storeItems ("src-cut", List.of (TestItems.createCollectorItem ("c1", aExchangeDT))));
+      aClock.advance (Duration.ofMillis (1));
+      assertNotNull (aMgr.storeItems ("src-cut", List.of (TestItems.createCollectorItem ("c2", aExchangeDT))));
+      final OffsetDateTime aCutOff = aMgr.getMaxReceivedDT (aStart, aEnd);
+      assertEquals (Instant.parse ("2026-12-01T00:00:10.001Z"), aCutOff.toInstant ());
+
+      // Received after the cut-off: a late item, also in the maximum of the next read
+      aClock.advance (Duration.ofMillis (1));
+      assertNotNull (aMgr.storeItems ("src-cut", List.of (TestItems.createCollectorItem ("c3", aExchangeDT))));
+      // Another period does not count
+      assertNotNull (aMgr.storeItems ("src-cut",
+                                      List.of (TestItems.createCollectorItem ("c4", OffsetDateTime.parse ("2026-12-01T00:00:00Z")))));
+
+      final List <PeppolReportingItem> aRead = new ArrayList <> ();
+      assertTrue (aMgr.forEachItem (aStart, aEnd, aCutOff, aRead::add).isSuccess ());
+      assertEquals (2, aRead.size ());
+      aRead.clear ();
+      assertTrue (aMgr.forEachItem (aStart, aEnd, null, aRead::add).isSuccess ());
+      assertEquals (3, aRead.size ());
+      assertEquals (Instant.parse ("2026-12-01T00:00:10.002Z"), aMgr.getMaxReceivedDT (aStart, aEnd).toInstant ());
+    }
   }
 }

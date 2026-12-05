@@ -197,6 +197,14 @@ public class RunManagerJdbc extends AbstractCollectorJdbcManager implements IRun
                    Integer.valueOf (aPeriod.getMonthValue ()));
   }
 
+  @NonNull
+  @ReturnsMutableCopy
+  public ICommonsList <CollectorRun> getAllRuns (final int nMaxCount)
+  {
+    ValueEnforcer.isGT0 (nMaxCount, "MaxCount");
+    return _query ("ORDER BY period_year DESC, period_month DESC, report_type, generation DESC LIMIT " + nMaxCount);
+  }
+
   @Nullable
   public CollectorRun claimNextDueRun (@NonNull @Nonempty final String sLeaseOwner,
                                        @NonNull final Duration aLeaseDuration,
@@ -275,6 +283,63 @@ public class RunManagerJdbc extends AbstractCollectorJdbcManager implements IRun
                                                                  m_sTableName +
                                                                  " SET lease_owner=NULL, lease_until=NULL WHERE id=? AND lease_owner=?",
                                                                  new ConstantPreparedStatementDataProvider (Long.valueOf (nID),
+                                                                                                            sLeaseOwner));
+    return EChange.valueOf (nUpdated == 1);
+  }
+
+  @NonNull
+  public EChange setReportStored (final long nID,
+                                  @NonNull @Nonempty final String sLeaseOwner,
+                                  @NonNull final ERunState eNewState,
+                                  @NonNull @Nonempty final String sReportID,
+                                  final int nItemCount,
+                                  @Nullable final OffsetDateTime aItemsUntilDT,
+                                  @Nullable final String sError)
+  {
+    ValueEnforcer.notEmpty (sLeaseOwner, "LeaseOwner");
+    ValueEnforcer.isTrue (eNewState == ERunState.CREATED || eNewState == ERunState.INVALID,
+                          () -> "The state " + eNewState + " does not follow on a stored report");
+    ValueEnforcer.notEmpty (sReportID, "ReportID");
+    ValueEnforcer.isGE0 (nItemCount, "ItemCount");
+
+    // INVALID is final
+    final OffsetDateTime aNow = now ();
+    final long nUpdated = newExecutor ().insertOrUpdateOrDelete ("UPDATE " +
+                                                                 m_sTableName +
+                                                                 " SET state=?, report_id=?, item_count=?, items_until_dt=?, last_error=?, next_attempt_dt=NULL," +
+                                                                 " completed_dt=?, lease_owner=NULL, lease_until=NULL" +
+                                                                 " WHERE id=? AND lease_owner=? AND state=?",
+                                                                 new ConstantPreparedStatementDataProvider (eNewState.getID (),
+                                                                                                            sReportID,
+                                                                                                            Integer.valueOf (nItemCount),
+                                                                                                            toDB (aItemsUntilDT),
+                                                                                                            sError,
+                                                                                                            eNewState.isFinal () ? toDB (aNow)
+                                                                                                                                 : null,
+                                                                                                            Long.valueOf (nID),
+                                                                                                            sLeaseOwner,
+                                                                                                            ERunState.PLANNED.getID ()));
+    return EChange.valueOf (nUpdated == 1);
+  }
+
+  @NonNull
+  public EChange setStepFailed (final long nID,
+                                @NonNull @Nonempty final String sLeaseOwner,
+                                @NonNull @Nonempty final String sError,
+                                @NonNull final Duration aRetryDelay)
+  {
+    ValueEnforcer.notEmpty (sLeaseOwner, "LeaseOwner");
+    ValueEnforcer.notEmpty (sError, "Error");
+    ValueEnforcer.notNull (aRetryDelay, "RetryDelay");
+    ValueEnforcer.isFalse (aRetryDelay.isNegative (), "RetryDelay must not be negative");
+
+    final long nUpdated = newExecutor ().insertOrUpdateOrDelete ("UPDATE " +
+                                                                 m_sTableName +
+                                                                 " SET attempt_count=attempt_count+1, last_error=?, next_attempt_dt=?, lease_owner=NULL, lease_until=NULL" +
+                                                                 " WHERE id=? AND lease_owner=?",
+                                                                 new ConstantPreparedStatementDataProvider (sError,
+                                                                                                            toDB (now ().plus (aRetryDelay)),
+                                                                                                            Long.valueOf (nID),
                                                                                                             sLeaseOwner));
     return EChange.valueOf (nUpdated == 1);
   }

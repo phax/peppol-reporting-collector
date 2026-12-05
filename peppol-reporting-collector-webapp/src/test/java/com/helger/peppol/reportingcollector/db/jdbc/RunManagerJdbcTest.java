@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -92,7 +93,7 @@ public final class RunManagerJdbcTest
     assertEquals (0, aRun.getAttemptCount ());
     assertNull (aRun.getLeaseOwner ());
     assertNull (aRun.getItemCount ());
-    assertEquals (aRun.getID (), aMgr.getRunOfID (aRun.getID ()).getID ());
+    assertEquals (aRun.getRunID (), aMgr.getRunOfID (aRun.getRunID ()).getRunID ());
 
     // Several instances create the runs of the month at the same time: exactly one creates each
     final int nThreads = 4;
@@ -139,11 +140,11 @@ public final class RunManagerJdbcTest
 
     // Leased: nobody else gets it, and only the holder can extend or release it
     assertNull (aMgr.claimNextDueRun ("instance-b", LEASE, DUE_STATES));
-    assertEquals (EChange.UNCHANGED, aMgr.extendLease (aClaimed.getID (), "instance-b", LEASE));
-    assertEquals (EChange.UNCHANGED, aMgr.releaseLease (aClaimed.getID (), "instance-b"));
+    assertEquals (EChange.UNCHANGED, aMgr.extendLease (aClaimed.getRunID (), "instance-b", LEASE));
+    assertEquals (EChange.UNCHANGED, aMgr.releaseLease (aClaimed.getRunID (), "instance-b"));
     m_aClock.advance (Duration.ofMinutes (5));
-    assertEquals (EChange.CHANGED, aMgr.extendLease (aClaimed.getID (), "instance-a", LEASE));
-    assertEquals (Instant.parse ("2026-12-03T06:22:00Z"), aMgr.getRunOfID (aClaimed.getID ()).getLeaseUntil ().toInstant ());
+    assertEquals (EChange.CHANGED, aMgr.extendLease (aClaimed.getRunID (), "instance-a", LEASE));
+    assertEquals (Instant.parse ("2026-12-03T06:22:00Z"), aMgr.getRunOfID (aClaimed.getRunID ()).getLeaseUntil ().toInstant ());
 
     // The holder dies: once the lease expired, another instance takes over
     m_aClock.advance (Duration.ofMinutes (9));
@@ -151,14 +152,14 @@ public final class RunManagerJdbcTest
     m_aClock.advance (Duration.ofMinutes (2));
     final CollectorRun aTakenOver = aMgr.claimNextDueRun ("instance-b", LEASE, DUE_STATES);
     assertNotNull (aTakenOver);
-    assertEquals (aClaimed.getID (), aTakenOver.getID ());
+    assertEquals (aClaimed.getRunID (), aTakenOver.getRunID ());
     assertEquals ("instance-b", aTakenOver.getLeaseOwner ());
     // The lease of the first instance is lost
-    assertEquals (EChange.UNCHANGED, aMgr.extendLease (aClaimed.getID (), "instance-a", LEASE));
+    assertEquals (EChange.UNCHANGED, aMgr.extendLease (aClaimed.getRunID (), "instance-a", LEASE));
 
     // Released: due again at once
-    assertEquals (EChange.CHANGED, aMgr.releaseLease (aClaimed.getID (), "instance-b"));
-    assertNull (aMgr.getRunOfID (aClaimed.getID ()).getLeaseOwner ());
+    assertEquals (EChange.CHANGED, aMgr.releaseLease (aClaimed.getRunID (), "instance-b"));
+    assertNull (aMgr.getRunOfID (aClaimed.getRunID ()).getLeaseOwner ());
     assertNotNull (aMgr.claimNextDueRun ("instance-c", LEASE, DUE_STATES));
   }
 
@@ -198,7 +199,7 @@ public final class RunManagerJdbcTest
         else
         {
           // Every run is claimed by exactly one instance
-          assertTrue (aClaimedIDs.add (Long.valueOf (aRun.getID ())), "Run " + aRun.getID () + " claimed twice");
+          assertTrue (aClaimedIDs.add (Long.valueOf (aRun.getRunID ())), "Run " + aRun.getRunID () + " claimed twice");
           assertNotEquals (null, aRun.getLeaseOwner ());
         }
       }
@@ -216,5 +217,103 @@ public final class RunManagerJdbcTest
     {}
     for (int i = 0; i < nRuns; ++i)
       assertNotNull (aMgr.getRun (YearMonth.of (2026, 1 + i), EPeppolReportType.TSR_V10, 1).getLeaseOwner ());
+  }
+
+  @Test
+  public void testReportStored ()
+  {
+    final IRunManager aMgr = m_aTestDB.getDatabase ().getRunMgr ();
+    aMgr.createRunIfAbsent (PERIOD, EPeppolReportType.TSR_V10, 1, false, CollectorRun.CREATED_BY_SCHEDULER);
+    aMgr.createRunIfAbsent (PERIOD, EPeppolReportType.EUSR_V11, 1, false, CollectorRun.CREATED_BY_SCHEDULER);
+    final OffsetDateTime aItemsUntil = OffsetDateTime.parse ("2026-12-02T23:00:00.123Z");
+
+    // Only the lease holder writes the result
+    final CollectorRun aTSR = aMgr.claimNextDueRun ("instance-a", LEASE, DUE_STATES);
+    assertEquals (EPeppolReportType.TSR_V10, aTSR.getReportType ());
+    assertEquals (EChange.UNCHANGED,
+                  aMgr.setReportStored (aTSR.getRunID (), "instance-b", ERunState.CREATED, "17", 5, aItemsUntil, null));
+    assertEquals (EChange.CHANGED,
+                  aMgr.setReportStored (aTSR.getRunID (), "instance-a", ERunState.CREATED, "17", 5, aItemsUntil, null));
+    CollectorRun aRun = aMgr.getRunOfID (aTSR.getRunID ());
+    assertEquals (ERunState.CREATED, aRun.getState ());
+    assertEquals ("17", aRun.getReportID ());
+    assertEquals (Integer.valueOf (5), aRun.getItemCount ());
+    assertEquals (aItemsUntil.toInstant (), aRun.getItemsUntilDT ().toInstant ());
+    assertNull (aRun.getLeaseOwner ());
+    assertNull (aRun.getLeaseUntil ());
+    assertNull (aRun.getLastError ());
+    // CREATED is not final
+    assertNull (aRun.getCompletedDT ());
+    // Only once: the run is not PLANNED any more
+    assertEquals (EChange.UNCHANGED,
+                  aMgr.setReportStored (aTSR.getRunID (), "instance-a", ERunState.CREATED, "18", 5, aItemsUntil, null));
+
+    // INVALID is final and keeps the errors; a period without items has no cut-off
+    final CollectorRun aEUSR = aMgr.claimNextDueRun ("instance-a", LEASE, DUE_STATES);
+    assertEquals (EPeppolReportType.EUSR_V11, aEUSR.getReportType ());
+    assertEquals (EChange.CHANGED,
+                  aMgr.setReportStored (aEUSR.getRunID (), "instance-a", ERunState.INVALID, "19", 0, null, "Schematron error"));
+    aRun = aMgr.getRunOfID (aEUSR.getRunID ());
+    assertEquals (ERunState.INVALID, aRun.getState ());
+    assertEquals ("Schematron error", aRun.getLastError ());
+    assertEquals (Integer.valueOf (0), aRun.getItemCount ());
+    assertNull (aRun.getItemsUntilDT ());
+    assertEquals (Instant.parse ("2026-12-03T06:07:00Z"), aRun.getCompletedDT ().toInstant ());
+  }
+
+  @Test
+  public void testStepFailed ()
+  {
+    final IRunManager aMgr = m_aTestDB.getDatabase ().getRunMgr ();
+    aMgr.createRunIfAbsent (PERIOD, EPeppolReportType.TSR_V10, 1, false, CollectorRun.CREATED_BY_SCHEDULER);
+
+    final CollectorRun aClaimed = aMgr.claimNextDueRun ("instance-a", LEASE, DUE_STATES);
+    assertEquals (EChange.UNCHANGED, aMgr.setStepFailed (aClaimed.getRunID (), "instance-b", "Boom", Duration.ofMinutes (2)));
+    assertEquals (EChange.CHANGED, aMgr.setStepFailed (aClaimed.getRunID (), "instance-a", "Boom", Duration.ofMinutes (2)));
+    CollectorRun aRun = aMgr.getRunOfID (aClaimed.getRunID ());
+    assertEquals (ERunState.PLANNED, aRun.getState ());
+    assertEquals (1, aRun.getAttemptCount ());
+    assertEquals ("Boom", aRun.getLastError ());
+    assertEquals (Instant.parse ("2026-12-03T06:09:00Z"), aRun.getNextAttemptDT ().toInstant ());
+    assertNull (aRun.getLeaseOwner ());
+
+    // Not due before the next attempt, although the lease is released
+    m_aClock.advance (Duration.ofSeconds (119));
+    assertNull (aMgr.claimNextDueRun ("instance-b", LEASE, DUE_STATES));
+    m_aClock.advance (Duration.ofSeconds (1));
+    final CollectorRun aRetried = aMgr.claimNextDueRun ("instance-b", LEASE, DUE_STATES);
+    assertNotNull (aRetried);
+    assertEquals (EChange.CHANGED, aMgr.setStepFailed (aRetried.getRunID (), "instance-b", "Boom again", Duration.ofMinutes (4)));
+    aRun = aMgr.getRunOfID (aClaimed.getRunID ());
+    assertEquals (2, aRun.getAttemptCount ());
+    assertEquals ("Boom again", aRun.getLastError ());
+
+    // A successful step resets the error and the next attempt, but keeps the count
+    m_aClock.advance (Duration.ofMinutes (4));
+    final CollectorRun aThird = aMgr.claimNextDueRun ("instance-a", LEASE, DUE_STATES);
+    assertEquals (EChange.CHANGED, aMgr.setReportStored (aThird.getRunID (), "instance-a", ERunState.CREATED, "1", 0, null, null));
+    aRun = aMgr.getRunOfID (aClaimed.getRunID ());
+    assertEquals (2, aRun.getAttemptCount ());
+    assertNull (aRun.getLastError ());
+    assertNull (aRun.getNextAttemptDT ());
+  }
+
+  @Test
+  public void testGetAllRuns ()
+  {
+    final IRunManager aMgr = m_aTestDB.getDatabase ().getRunMgr ();
+    aMgr.createRunIfAbsent (YearMonth.of (2026, 10), EPeppolReportType.TSR_V10, 1, false, CollectorRun.CREATED_BY_SCHEDULER);
+    aMgr.createRunIfAbsent (PERIOD, EPeppolReportType.TSR_V10, 1, false, CollectorRun.CREATED_BY_SCHEDULER);
+    aMgr.createRunIfAbsent (PERIOD, EPeppolReportType.TSR_V10, 2, false, "admin");
+    aMgr.createRunIfAbsent (PERIOD, EPeppolReportType.EUSR_V11, 1, false, CollectorRun.CREATED_BY_SCHEDULER);
+
+    final List <CollectorRun> aRuns = aMgr.getAllRuns (10);
+    assertEquals (4, aRuns.size ());
+    // Newest period first; "eusr11" before "tsr10"; newest generation first
+    assertEquals (EPeppolReportType.EUSR_V11, aRuns.get (0).getReportType ());
+    assertEquals (2, aRuns.get (1).getGeneration ());
+    assertEquals (1, aRuns.get (2).getGeneration ());
+    assertEquals (YearMonth.of (2026, 10), aRuns.get (3).getPeriod ());
+    assertEquals (2, aMgr.getAllRuns (2).size ());
   }
 }
