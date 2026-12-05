@@ -18,7 +18,9 @@
 
 # Databases for the tests (Q10: Docker Compose like peppol-reporting, no Testcontainers)
 #   docker compose -f unittest-db-docker-compose.yml up -d
-# PostgreSQL listens on the host port 5433, so that it runs next to the databases of other projects.
+# PostgreSQL listens on the host port 5432. If a PostgreSQL server already runs there (for example the
+# one of peppol-ap-support), create the empty database in it instead of starting this one:
+#   docker exec <container> psql -U peppol -c 'CREATE DATABASE "peppol-collector" OWNER peppol'
 # MySQL, MongoDB (single-node replica set) and Redis follow with their phases.
 
 services:
@@ -26,7 +28,7 @@ services:
     image: postgres:18
     restart: always
     ports:
-      - "5433:5432"
+      - "5432:5432"
     environment:
       POSTGRES_DB: peppol-collector
       POSTGRES_USER: peppol
