@@ -110,10 +110,12 @@ public final class CollectorStartupCheckRunner
       final IErrorList aErrors = aFindings.getAllErrors ();
       final StringBuilder aSB = new StringBuilder ();
       for (final IError aError : aErrors)
+      {
         aSB.append ("\n  * ")
            .append (aError.getErrorFieldName ())
            .append (": ")
            .append (aError.getErrorText (Locale.ROOT));
+      }
       final String sMsg = "peppol-reporting-collector does not start: " +
                           aErrors.size () +
                           " error(s) in the startup checks - fix the configuration" +

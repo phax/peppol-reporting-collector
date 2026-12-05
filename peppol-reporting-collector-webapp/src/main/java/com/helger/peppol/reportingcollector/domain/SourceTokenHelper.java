@@ -18,7 +18,6 @@ package com.helger.peppol.reportingcollector.domain;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 
 import org.jspecify.annotations.NonNull;
@@ -28,6 +27,7 @@ import com.helger.annotation.Nonempty;
 import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.string.StringHex;
+import com.helger.security.messagedigest.EMessageDigestAlgorithm;
 import com.helger.security.random.VerySecureRandom;
 
 /**
@@ -68,16 +68,10 @@ public final class SourceTokenHelper
   public static String getTokenHash (@NonNull @Nonempty final String sToken)
   {
     ValueEnforcer.notEmpty (sToken, "Token");
-    try
-    {
-      final byte [] aHash = MessageDigest.getInstance ("SHA-256").digest (sToken.getBytes (StandardCharsets.UTF_8));
-      return StringHex.getHexEncoded (aHash);
-    }
-    catch (final NoSuchAlgorithmException ex)
-    {
-      // Every Java runtime must support SHA-256
-      throw new IllegalStateException ("SHA-256 is not available", ex);
-    }
+
+    final byte [] aHash = EMessageDigestAlgorithm.SHA_256.createMessageDigest ()
+                                                         .digest (sToken.getBytes (StandardCharsets.UTF_8));
+    return StringHex.getHexEncoded (aHash);
   }
 
   /**
@@ -93,6 +87,7 @@ public final class SourceTokenHelper
   {
     if (sHash1 == null || sHash2 == null)
       return false;
+
     return MessageDigest.isEqual (sHash1.getBytes (StandardCharsets.US_ASCII),
                                   sHash2.getBytes (StandardCharsets.US_ASCII));
   }

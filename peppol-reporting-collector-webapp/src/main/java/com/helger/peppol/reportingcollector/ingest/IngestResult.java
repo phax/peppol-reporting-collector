@@ -21,6 +21,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.tostring.ToStringGenerator;
+import com.helger.http.CHttp;
 import com.helger.json.JsonObject;
 import com.helger.peppol.reporting.api.envelope.PeppolReportingSubmissionResponse;
 import com.helger.peppol.reporting.api.envelope.PeppolReportingSubmissionResponseJsonHelper;
@@ -76,7 +77,7 @@ public final class IngestResult
   @NonNull
   public static IngestResult createResponse (@NonNull final PeppolReportingSubmissionResponse aResponse)
   {
-    return new IngestResult (aResponse.isAccepted () ? 200 : 400,
+    return new IngestResult (aResponse.isAccepted () ? CHttp.HTTP_OK : CHttp.HTTP_BAD_REQUEST,
                              PeppolReportingSubmissionResponseJsonHelper.toJsonString (aResponse));
   }
 
