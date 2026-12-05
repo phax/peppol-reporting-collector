@@ -33,6 +33,7 @@ import com.helger.base.string.StringHelper;
 import com.helger.base.string.StringHex;
 import com.helger.config.ConfigFactory;
 import com.helger.config.IConfig;
+import com.helger.peppol.reporting.api.CPeppolReporting;
 import com.helger.security.random.VerySecureRandom;
 
 /**
@@ -54,6 +55,18 @@ public final class CollectorConfig
   public static final Duration DEFAULT_WORKER_LEASE = Duration.ofMinutes (10);
   /** The maximum length of an instance ID (<code>rc_run.lease_owner</code>) */
   public static final int MAX_LEN_INSTANCE_ID = 64;
+  /** The value of <code>peppol.collector.network</code> for the production network */
+  public static final String NETWORK_PRODUCTION = "production";
+  /** The value of <code>peppol.collector.network</code> for the test network */
+  public static final String NETWORK_TEST = "test";
+  /** The default receiver of the reports on the test network, as phoss AP uses it */
+  public static final String DEFAULT_RECEIVER_TEST = "9915:helger";
+  /** The ID of the default sending profile */
+  public static final String DEFAULT_SENDING_PROFILE = "phoss-ap";
+  /** The prefix of the keys of a sending profile; the profile ID and a dot follow */
+  public static final String SENDING_PROFILE_KEY_PREFIX = "peppol.collector.sending.";
+  public static final Duration DEFAULT_SENDING_STATUS_INTERVAL = Duration.ofMinutes (15);
+  public static final Duration DEFAULT_SENDING_STATUS_MAX_AGE = Duration.ofDays (30);
 
   private CollectorConfig ()
   {}
@@ -234,6 +247,81 @@ public final class CollectorConfig
   public static Duration getWorkerLease ()
   {
     return _getPositiveDuration ("peppol.collector.worker.lease", DEFAULT_WORKER_LEASE);
+  }
+
+  /**
+   * @return The C1 country code used when sending the reports: the country where the reporting
+   *         service provider is domiciled. May be <code>null</code> if not configured, which the
+   *         startup check <code>sending</code> refuses.
+   */
+  @Nullable
+  public static String getCountryCode ()
+  {
+    return getConfig ().getAsString ("peppol.collector.countrycode");
+  }
+
+  /**
+   * @return The configured Peppol network, {@value #NETWORK_PRODUCTION} or {@value #NETWORK_TEST}.
+   *         Defaults to {@value #NETWORK_TEST}. Any other value is refused by the startup check
+   *         <code>sending</code>.
+   */
+  @NonNull
+  public static String getNetwork ()
+  {
+    final String ret = StringHelper.trim (getConfig ().getAsString ("peppol.collector.network"));
+    return StringHelper.isNotEmpty (ret) ? ret : NETWORK_TEST;
+  }
+
+  /**
+   * @return <code>true</code> if the reports are sent on the production network.
+   */
+  public static boolean isProductionNetwork ()
+  {
+    return NETWORK_PRODUCTION.equals (getNetwork ());
+  }
+
+  /**
+   * @return The receiver participant of the reports, without scheme: the configured value, else
+   *         OpenPeppol (<code>9925:be0848934496</code>) on the production network and
+   *         {@value #DEFAULT_RECEIVER_TEST} on the test network. Never <code>null</code>.
+   */
+  @NonNull
+  public static String getReceiver ()
+  {
+    final String ret = StringHelper.trim (getConfig ().getAsString ("peppol.collector.receiver"));
+    if (StringHelper.isNotEmpty (ret))
+      return ret;
+    return isProductionNetwork () ? CPeppolReporting.OPENPEPPOL_PARTICIPANT_ID : DEFAULT_RECEIVER_TEST;
+  }
+
+  /**
+   * @return The ID of the sending profile (ADR 0017). Defaults to
+   *         {@value #DEFAULT_SENDING_PROFILE}. Never <code>null</code>.
+   */
+  @NonNull
+  public static String getSendingProfileID ()
+  {
+    final String ret = StringHelper.trim (getConfig ().getAsString ("peppol.collector.sending.profile"));
+    return StringHelper.isNotEmpty (ret) ? ret : DEFAULT_SENDING_PROFILE;
+  }
+
+  /**
+   * @return How often the delivery status of a handed-over run is queried. Defaults to 15 minutes.
+   */
+  @NonNull
+  public static Duration getSendingStatusInterval ()
+  {
+    return _getPositiveDuration ("peppol.collector.sending.status-interval", DEFAULT_SENDING_STATUS_INTERVAL);
+  }
+
+  /**
+   * @return How long after the hand-over the delivery status is queried at most. Defaults to 30
+   *         days.
+   */
+  @NonNull
+  public static Duration getSendingStatusMaxAge ()
+  {
+    return _getPositiveDuration ("peppol.collector.sending.status-max-age", DEFAULT_SENDING_STATUS_MAX_AGE);
   }
 
   private static final class DefaultInstanceIDHolder

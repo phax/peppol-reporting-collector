@@ -55,6 +55,10 @@ public abstract class AbstractWebAppTest
                           Files.createTempDirectory ("peppol-reporting-collector-test").toString () + "/");
       // The Seat ID is mandatory (startup check "seat-id")
       System.setProperty ("peppol.collector.seatid", SEAT_ID);
+      // Mandatory for the sending (startup check "sending"); the AP is never called by these tests
+      System.setProperty ("peppol.collector.countrycode", "AT");
+      System.setProperty ("peppol.collector.sending.phoss-ap.url", "http://localhost:1");
+      System.setProperty ("peppol.collector.sending.phoss-ap.token", "test-token");
       // The tests process the runs themselves
       System.setProperty ("peppol.collector.worker.enabled", "false");
     }

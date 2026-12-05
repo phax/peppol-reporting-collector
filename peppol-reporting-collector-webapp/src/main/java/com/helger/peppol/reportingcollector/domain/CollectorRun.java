@@ -40,6 +40,8 @@ public final class CollectorRun implements IHasID <String>
 {
   public static final int MAX_LEN_SENDING_PROFILE = 64;
   public static final int MAX_LEN_CREATED_BY = 64;
+  public static final int MAX_LEN_SBDH_INSTANCE_ID = 64;
+  public static final int MAX_LEN_RELEASE_CONFIRMED_BY = 64;
   /** The creator of the runs created by the monthly schedule */
   public static final String CREATED_BY_SCHEDULER = "scheduler";
 

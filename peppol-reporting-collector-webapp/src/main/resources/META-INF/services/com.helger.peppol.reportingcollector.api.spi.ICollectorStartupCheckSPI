@@ -1,2 +1,3 @@
 com.helger.peppol.reportingcollector.startup.DatabaseTypeStartupCheck
 com.helger.peppol.reportingcollector.startup.SeatIDStartupCheck
+com.helger.peppol.reportingcollector.startup.SendingStartupCheck

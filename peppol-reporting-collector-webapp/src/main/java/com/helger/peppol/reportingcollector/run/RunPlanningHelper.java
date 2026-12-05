@@ -23,6 +23,7 @@ import java.time.ZoneOffset;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import com.helger.annotation.Nonempty;
 import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.peppol.reportingcollector.domain.CollectorRun;
@@ -30,7 +31,8 @@ import com.helger.peppol.reportingcollector.domain.ERunState;
 import com.helger.peppol.reportingsupport.EPeppolReportType;
 
 /**
- * The rules for runs created by an operator (ADR 0010, ADR 0011).
+ * The rules for runs created by an operator and for the order of the hand-overs (ADR 0010, ADR 0011,
+ * ADR 0017).
  *
  * @author Philip Helger
  */
@@ -91,5 +93,61 @@ public final class RunPlanningHelper
     if (eState == ERunState.INVALID || eState == ERunState.FAILED)
       return aLatestRun.getGeneration () + 1;
     return 0;
+  }
+
+  /**
+   * A replacement is handed over only when every older generation of the same report type is
+   * final, and the delivery status of the latest older generation handed over is final - or an
+   * operator released the run (ADR 0011, ADR 0017).
+   *
+   * @param aRun
+   *        A run in state CREATED. May not be <code>null</code>.
+   * @param aRunsOfPeriod
+   *        All runs of the period of the run. May not be <code>null</code>.
+   * @param sProfileID
+   *        The ID of the sending profile of the deployment. May neither be <code>null</code> nor
+   *        empty.
+   * @param bStatusQuerySupported
+   *        <code>true</code> if that profile can query the delivery status.
+   * @return <code>null</code> if the run may be handed over now, otherwise why it has to wait.
+   */
+  @Nullable
+  public static String getHandOverWaitReason (@NonNull final CollectorRun aRun,
+                                              @NonNull final Iterable <CollectorRun> aRunsOfPeriod,
+                                              @NonNull @Nonempty final String sProfileID,
+                                              final boolean bStatusQuerySupported)
+  {
+    ValueEnforcer.notNull (aRun, "Run");
+    ValueEnforcer.notNull (aRunsOfPeriod, "RunsOfPeriod");
+    ValueEnforcer.notEmpty (sProfileID, "ProfileID");
+
+    CollectorRun aPrevHandedOver = null;
+    for (final CollectorRun aOld : aRunsOfPeriod)
+      if (aOld.getReportType () == aRun.getReportType () && aOld.getGeneration () < aRun.getGeneration ())
+      {
+        if (!aOld.getState ().isFinal ())
+          return "generation " + aOld.getGeneration () + " is in state " + aOld.getState ().getID ();
+        if (aOld.getState () == ERunState.HANDED_OVER &&
+            (aPrevHandedOver == null || aOld.getGeneration () > aPrevHandedOver.getGeneration ()))
+          aPrevHandedOver = aOld;
+      }
+
+    // Nothing handed over before, or an operator released the run
+    if (aPrevHandedOver == null || aRun.getReleaseConfirmedBy () != null)
+      return null;
+
+    if (aPrevHandedOver.getDeliveryStatus () != null && aPrevHandedOver.getDeliveryStatus ().isFinal ())
+      return null;
+
+    if (bStatusQuerySupported && sProfileID.equals (aPrevHandedOver.getSendingProfile ()))
+      return "the delivery status of generation " +
+             aPrevHandedOver.getGeneration () +
+             " is " +
+             (aPrevHandedOver.getDeliveryStatus () == null ? "not known yet"
+                                                           : aPrevHandedOver.getDeliveryStatus ().getID ()) +
+             " - an operator can hand it over anyway";
+    return "the delivery status of generation " +
+           aPrevHandedOver.getGeneration () +
+           " is not tracked - an operator must confirm the hand-over";
   }
 }

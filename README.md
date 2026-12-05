@@ -22,10 +22,12 @@ Building requires Java 21, Maven and Docker (the tests run against PostgreSQL):
 ```
 docker compose -f unittest-db-docker-compose.yml up -d
 mvn clean install
-java -Dpeppol.collector.seatid=POP000123 -jar peppol-reporting-collector-webapp/target/peppol-reporting-collector-webapp-<version>.jar
+java -Dpeppol.collector.seatid=POP000123 -Dpeppol.collector.countrycode=AT \
+     -Dpeppol.collector.sending.phoss-ap.url=https://ap.example.org -Dpeppol.collector.sending.phoss-ap.token=<API token of the phoss AP> \
+     -jar peppol-reporting-collector-webapp/target/peppol-reporting-collector-webapp-<version>.jar
 ```
 
 The tests use the database `peppol-collector` (user and password `peppol`) at `localhost:5432`. If a PostgreSQL server already runs on that port, create the empty database there instead of starting the Docker Compose file.
 
-The Seat ID (`peppol.collector.seatid`) is mandatory. The UI is at `http://localhost:8080`, the liveness check at `/ping`, the ingest API at `POST /api/reporting/items` and its OpenAPI description at `/openapi/v3/api-docs`.
+The Seat ID (`peppol.collector.seatid`), the C1 country code (`peppol.collector.countrycode`) and the phoss AP that sends the reports (sending profile `phoss-ap`, the default) are mandatory; the reports go to the test network unless `peppol.collector.network=production` is set. The UI is at `http://localhost:8080`, the liveness check at `/ping`, the ingest API at `POST /api/reporting/items` and its OpenAPI description at `/openapi/v3/api-docs`.
 Jars in the directories given by the environment variable `LOADER_PATH` (Docker image: `/ext`) are added to the classpath at start; this is how runtime extensions and additional JDBC drivers are added.

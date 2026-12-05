@@ -206,27 +206,12 @@ public class RunManagerJdbc extends AbstractCollectorJdbcManager implements IRun
   }
 
   @Nullable
-  public CollectorRun claimNextDueRun (@NonNull @Nonempty final String sLeaseOwner,
-                                       @NonNull final Duration aLeaseDuration,
-                                       @NonNull @Nonempty final Set <ERunState> aStates)
+  private CollectorRun _claim (@NonNull @Nonempty final String sLeaseOwner,
+                               @NonNull final Duration aLeaseDuration,
+                               @NonNull final OffsetDateTime aNow,
+                               @NonNull final String sDueCondition,
+                               @NonNull final ICommonsList <Object> aDueParams)
   {
-    ValueEnforcer.notEmpty (sLeaseOwner, "LeaseOwner");
-    ValueEnforcer.notNull (aLeaseDuration, "LeaseDuration");
-    ValueEnforcer.isTrue (aLeaseDuration.isPositive (), "LeaseDuration must be positive");
-    ValueEnforcer.notEmptyNoNullValue (aStates, "States");
-
-    final OffsetDateTime aNow = now ();
-    final String sDueCondition = "state IN (" +
-                                 _getPlaceholders (aStates.size ()) +
-                                 ") AND (lease_until IS NULL OR lease_until < ?) AND (next_attempt_dt IS NULL OR next_attempt_dt <= ?)";
-    final ICommonsList <Object> aDueParams = new CommonsArrayList <> ();
-    // Stable order of the states, so that the statement text is reused
-    for (final ERunState eState : ERunState.values ())
-      if (aStates.contains (eState))
-        aDueParams.add (eState.getID ());
-    aDueParams.add (toDB (aNow));
-    aDueParams.add (toDB (aNow));
-
     final DBExecutor aExecutor = newExecutor ();
     final ICommonsList <DBResultRow> aCandidates = aExecutor.queryAll ("SELECT id FROM " +
                                                                        m_sTableName +
@@ -254,6 +239,54 @@ public class RunManagerJdbc extends AbstractCollectorJdbcManager implements IRun
           return getRunOfID (aID.longValue ());
       }
     return null;
+  }
+
+  @Nullable
+  public CollectorRun claimNextDueRun (@NonNull @Nonempty final String sLeaseOwner,
+                                       @NonNull final Duration aLeaseDuration,
+                                       @NonNull @Nonempty final Set <ERunState> aStates)
+  {
+    ValueEnforcer.notEmpty (sLeaseOwner, "LeaseOwner");
+    ValueEnforcer.notNull (aLeaseDuration, "LeaseDuration");
+    ValueEnforcer.isTrue (aLeaseDuration.isPositive (), "LeaseDuration must be positive");
+    ValueEnforcer.notEmptyNoNullValue (aStates, "States");
+
+    final OffsetDateTime aNow = now ();
+    // A held run stays in CREATED until an operator releases it
+    final String sDueCondition = "state IN (" +
+                                 _getPlaceholders (aStates.size ()) +
+                                 ") AND NOT (state=? AND hold=TRUE)" +
+                                 " AND (lease_until IS NULL OR lease_until < ?) AND (next_attempt_dt IS NULL OR next_attempt_dt <= ?)";
+    final ICommonsList <Object> aDueParams = new CommonsArrayList <> ();
+    // Stable order of the states, so that the statement text is reused
+    for (final ERunState eState : ERunState.values ())
+      if (aStates.contains (eState))
+        aDueParams.add (eState.getID ());
+    aDueParams.add (ERunState.CREATED.getID ());
+    aDueParams.add (toDB (aNow));
+    aDueParams.add (toDB (aNow));
+    return _claim (sLeaseOwner, aLeaseDuration, aNow, sDueCondition, aDueParams);
+  }
+
+  @Nullable
+  public CollectorRun claimNextStatusQuery (@NonNull @Nonempty final String sLeaseOwner,
+                                            @NonNull final Duration aLeaseDuration,
+                                            @NonNull final Duration aMaxAge)
+  {
+    ValueEnforcer.notEmpty (sLeaseOwner, "LeaseOwner");
+    ValueEnforcer.notNull (aLeaseDuration, "LeaseDuration");
+    ValueEnforcer.isTrue (aLeaseDuration.isPositive (), "LeaseDuration must be positive");
+    ValueEnforcer.notNull (aMaxAge, "MaxAge");
+
+    final OffsetDateTime aNow = now ();
+    final String sDueCondition = "state=? AND next_attempt_dt IS NOT NULL AND next_attempt_dt <= ? AND submitted_dt >= ?" +
+                                 " AND (lease_until IS NULL OR lease_until < ?)";
+    final ICommonsList <Object> aDueParams = new CommonsArrayList <> ();
+    aDueParams.add (ERunState.HANDED_OVER.getID ());
+    aDueParams.add (toDB (aNow));
+    aDueParams.add (toDB (aNow.minus (aMaxAge)));
+    aDueParams.add (toDB (aNow));
+    return _claim (sLeaseOwner, aLeaseDuration, aNow, sDueCondition, aDueParams);
   }
 
   @NonNull
@@ -341,6 +374,122 @@ public class RunManagerJdbc extends AbstractCollectorJdbcManager implements IRun
                                                                                                             toDB (now ().plus (aRetryDelay)),
                                                                                                             Long.valueOf (nID),
                                                                                                             sLeaseOwner));
+    return EChange.valueOf (nUpdated == 1);
+  }
+
+  @NonNull
+  public EChange setSubmitting (final long nID,
+                                @NonNull @Nonempty final String sLeaseOwner,
+                                @NonNull @Nonempty final String sMessageID,
+                                @NonNull @Nonempty final String sSendingProfile)
+  {
+    ValueEnforcer.notEmpty (sLeaseOwner, "LeaseOwner");
+    ValueEnforcer.notEmpty (sMessageID, "MessageID");
+    ValueEnforcer.isTrue (sMessageID.length () <= CollectorRun.MAX_LEN_SBDH_INSTANCE_ID,
+                          () -> "MessageID is longer than " + CollectorRun.MAX_LEN_SBDH_INSTANCE_ID + " characters");
+    ValueEnforcer.notEmpty (sSendingProfile, "SendingProfile");
+    ValueEnforcer.isTrue (sSendingProfile.length () <= CollectorRun.MAX_LEN_SENDING_PROFILE,
+                          () -> "SendingProfile is longer than " + CollectorRun.MAX_LEN_SENDING_PROFILE + " characters");
+
+    final long nUpdated = newExecutor ().insertOrUpdateOrDelete ("UPDATE " +
+                                                                 m_sTableName +
+                                                                 " SET state=?, sbdh_instance_id=?, sending_profile=?" +
+                                                                 " WHERE id=? AND lease_owner=? AND state IN (?, ?)",
+                                                                 new ConstantPreparedStatementDataProvider (ERunState.SUBMITTING.getID (),
+                                                                                                            sMessageID,
+                                                                                                            sSendingProfile,
+                                                                                                            Long.valueOf (nID),
+                                                                                                            sLeaseOwner,
+                                                                                                            ERunState.CREATED.getID (),
+                                                                                                            ERunState.SUBMITTING.getID ()));
+    return EChange.valueOf (nUpdated == 1);
+  }
+
+  @NonNull
+  public EChange setHandedOver (final long nID,
+                                @NonNull @Nonempty final String sLeaseOwner,
+                                @Nullable final String sSendingReportID,
+                                @Nullable final Duration aStatusQueryDelay)
+  {
+    ValueEnforcer.notEmpty (sLeaseOwner, "LeaseOwner");
+
+    final OffsetDateTime aNow = now ();
+    final long nUpdated = newExecutor ().insertOrUpdateOrDelete ("UPDATE " +
+                                                                 m_sTableName +
+                                                                 " SET state=?, sending_report_id=?, last_error=NULL, next_attempt_dt=?, submitted_dt=?, completed_dt=?," +
+                                                                 " lease_owner=NULL, lease_until=NULL" +
+                                                                 " WHERE id=? AND lease_owner=? AND state=?",
+                                                                 new ConstantPreparedStatementDataProvider (ERunState.HANDED_OVER.getID (),
+                                                                                                            sSendingReportID,
+                                                                                                            aStatusQueryDelay == null ? null
+                                                                                                                                      : toDB (aNow.plus (aStatusQueryDelay)),
+                                                                                                            toDB (aNow),
+                                                                                                            toDB (aNow),
+                                                                                                            Long.valueOf (nID),
+                                                                                                            sLeaseOwner,
+                                                                                                            ERunState.SUBMITTING.getID ()));
+    return EChange.valueOf (nUpdated == 1);
+  }
+
+  @NonNull
+  public EChange setDeliveryStatus (final long nID,
+                                    @NonNull @Nonempty final String sLeaseOwner,
+                                    @NonNull final EReportDeliveryStatus eStatus,
+                                    @Nullable final String sStatusRaw,
+                                    @Nullable final Duration aNextQueryDelay)
+  {
+    ValueEnforcer.notEmpty (sLeaseOwner, "LeaseOwner");
+    ValueEnforcer.notNull (eStatus, "Status");
+
+    final OffsetDateTime aNow = now ();
+    final long nUpdated = newExecutor ().insertOrUpdateOrDelete ("UPDATE " +
+                                                                 m_sTableName +
+                                                                 " SET delivery_status=?, delivery_status_raw=?, delivery_status_dt=?, next_attempt_dt=?," +
+                                                                 " lease_owner=NULL, lease_until=NULL" +
+                                                                 " WHERE id=? AND lease_owner=? AND state=?",
+                                                                 new ConstantPreparedStatementDataProvider (eStatus.getID (),
+                                                                                                            sStatusRaw,
+                                                                                                            toDB (aNow),
+                                                                                                            aNextQueryDelay == null ? null
+                                                                                                                                    : toDB (aNow.plus (aNextQueryDelay)),
+                                                                                                            Long.valueOf (nID),
+                                                                                                            sLeaseOwner,
+                                                                                                            ERunState.HANDED_OVER.getID ()));
+    return EChange.valueOf (nUpdated == 1);
+  }
+
+  @NonNull
+  public EChange postpone (final long nID, @NonNull @Nonempty final String sLeaseOwner, @Nullable final Duration aDelay)
+  {
+    ValueEnforcer.notEmpty (sLeaseOwner, "LeaseOwner");
+    if (aDelay != null)
+      ValueEnforcer.isFalse (aDelay.isNegative (), "Delay must not be negative");
+
+    final long nUpdated = newExecutor ().insertOrUpdateOrDelete ("UPDATE " +
+                                                                 m_sTableName +
+                                                                 " SET next_attempt_dt=?, lease_owner=NULL, lease_until=NULL WHERE id=? AND lease_owner=?",
+                                                                 new ConstantPreparedStatementDataProvider (aDelay == null ? null
+                                                                                                                           : toDB (now ().plus (aDelay)),
+                                                                                                            Long.valueOf (nID),
+                                                                                                            sLeaseOwner));
+    return EChange.valueOf (nUpdated == 1);
+  }
+
+  @NonNull
+  public EChange setReleaseConfirmed (final long nID, @NonNull @Nonempty final String sConfirmedBy)
+  {
+    ValueEnforcer.notEmpty (sConfirmedBy, "ConfirmedBy");
+    ValueEnforcer.isTrue (sConfirmedBy.length () <= CollectorRun.MAX_LEN_RELEASE_CONFIRMED_BY,
+                          () -> "ConfirmedBy is longer than " + CollectorRun.MAX_LEN_RELEASE_CONFIRMED_BY + " characters");
+
+    // The next pass of the worker hands the run over; the lease is not needed
+    final long nUpdated = newExecutor ().insertOrUpdateOrDelete ("UPDATE " +
+                                                                 m_sTableName +
+                                                                 " SET release_confirmed_by=?, next_attempt_dt=NULL" +
+                                                                 " WHERE id=? AND state=? AND release_confirmed_by IS NULL",
+                                                                 new ConstantPreparedStatementDataProvider (sConfirmedBy,
+                                                                                                            Long.valueOf (nID),
+                                                                                                            ERunState.CREATED.getID ()));
     return EChange.valueOf (nUpdated == 1);
   }
 }

@@ -54,6 +54,9 @@ public final class RunWorkerTest
   private static final Instant NOW = Instant.parse ("2026-12-03T06:07:00Z");
   private static final Duration LEASE = Duration.ofMinutes (10);
   private static final String INSTANCE = "instance-a";
+  private static final Duration STATUS_INTERVAL = Duration.ofMinutes (15);
+  private static final Duration STATUS_MAX_AGE = Duration.ofDays (30);
+  private static final String PROFILE = "test-profile";
 
   private MutableClock m_aClock;
   private TestDatabase m_aTestDB;
@@ -83,9 +86,20 @@ public final class RunWorkerTest
     return m_aRunMgr.getRun (PERIOD, EPeppolReportType.TSR_V10, 1);
   }
 
+  private RunWorker _worker (final IReportCreator aCreator, final IReportHandOver aHandOver)
+  {
+    return new RunWorker (m_aRunMgr, aCreator, aHandOver, INSTANCE, LEASE, STATUS_INTERVAL, STATUS_MAX_AGE);
+  }
+
+  private RunWorker _worker (final IReportCreator aCreator)
+  {
+    // The hand-over must not happen
+    return _worker (aCreator, new FakeReportHandOver (PROFILE, true));
+  }
+
   private void _processWith (final IReportCreator aCreator)
   {
-    assertTrue (new RunWorker (m_aRunMgr, aCreator, INSTANCE, LEASE).processNextDueRun ());
+    assertTrue (_worker (aCreator).processNextDueRun ());
   }
 
   @Test
@@ -107,21 +121,24 @@ public final class RunWorkerTest
                             .storeItems ("src", VariedTestItems.createCollectorItems (PERIOD, 20, "i")));
     assertTrue (m_aRunMgr.createRunIfAbsent (PERIOD, EPeppolReportType.EUSR_V11, 1, true, "admin").isChanged ());
 
-    final RunWorker aWorker = new RunWorker (m_aRunMgr,
-                                             new ReportCreator (m_aTestDB.getDatabase ().getItemMgr (),
-                                                                m_aTestDB.getDatabase ().getReportStorage (),
-                                                                "POP000123"),
-                                             INSTANCE,
-                                             LEASE);
-    assertEquals (2, aWorker.processAllDueRuns ());
+    final FakeReportHandOver aHandOver = new FakeReportHandOver (PROFILE, false).setHandOver (x -> ReportHandOverResult.handedOver ("sr"));
+    final RunWorker aWorker = _worker (new ReportCreator (m_aTestDB.getDatabase ().getItemMgr (),
+                                                          m_aTestDB.getDatabase ().getReportStorage (),
+                                                          "POP000123"),
+                                       aHandOver);
+    // Two reports created, TSR handed over; EUSR is held
+    assertEquals (3, aWorker.processAllDueRuns ());
     // Nothing is due any more
     assertEquals (0, aWorker.processAllDueRuns ());
+    assertEquals (1, aHandOver.getHandedOverMessageIDs ().size ());
 
     for (final EPeppolReportType eReportType : EPeppolReportType.values ())
     {
       final CollectorRun aRun = m_aRunMgr.getRun (PERIOD, eReportType, 1);
-      // Hold only matters for the hand-over
-      assertEquals (ERunState.CREATED, aRun.getState (), aRun.toString ());
+      // Hold stops at CREATED
+      assertEquals (eReportType == EPeppolReportType.TSR_V10 ? ERunState.HANDED_OVER : ERunState.CREATED,
+                    aRun.getState (),
+                    aRun.toString ());
       assertEquals (Integer.valueOf (20), aRun.getItemCount ());
       assertEquals (NOW, aRun.getItemsUntilDT ().toInstant ());
       assertNull (aRun.getLeaseOwner ());
@@ -154,10 +171,7 @@ public final class RunWorkerTest
     assertNull (aRun.getLeaseOwner ());
     // Never claimed again
     m_aClock.advance (Duration.ofDays (1));
-    assertFalse (new RunWorker (m_aRunMgr,
-                                (p, t) -> { throw new IllegalStateException ("Must not be called"); },
-                                INSTANCE,
-                                LEASE).processNextDueRun ());
+    assertFalse (_worker ((p, t) -> { throw new IllegalStateException ("Must not be called"); }).processNextDueRun ());
   }
 
   private void _assertStepFailed (final int nAttemptCount, final String sError, final Duration aDelay)
@@ -186,10 +200,7 @@ public final class RunWorkerTest
                        Duration.ofMinutes (1));
 
     // Not due before the back-off ends
-    assertFalse (new RunWorker (m_aRunMgr,
-                                (p, t) -> { throw new IllegalStateException ("Must not be called"); },
-                                INSTANCE,
-                                LEASE).processNextDueRun ());
+    assertFalse (_worker ((p, t) -> { throw new IllegalStateException ("Must not be called"); }).processNextDueRun ());
 
     // Not stored
     m_aClock.advance (Duration.ofMinutes (1));

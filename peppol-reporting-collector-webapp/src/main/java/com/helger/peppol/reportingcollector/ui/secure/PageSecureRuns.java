@@ -47,7 +47,9 @@ import com.helger.peppol.reportingcollector.config.CApp;
 import com.helger.peppol.reportingcollector.db.CollectorDBManager;
 import com.helger.peppol.reportingcollector.db.IRunManager;
 import com.helger.peppol.reportingcollector.domain.CollectorRun;
+import com.helger.peppol.reportingcollector.domain.ERunState;
 import com.helger.peppol.reportingcollector.run.RunPlanningHelper;
+import com.helger.peppol.reportingcollector.sending.CollectorSendingManager;
 import com.helger.peppol.reportingsupport.EPeppolReportType;
 import com.helger.photon.bootstrap5.button.BootstrapButton;
 import com.helger.photon.bootstrap5.buttongroup.BootstrapButtonToolbar;
@@ -55,6 +57,7 @@ import com.helger.photon.bootstrap5.form.BootstrapForm;
 import com.helger.photon.bootstrap5.form.BootstrapFormGroup;
 import com.helger.photon.bootstrap5.form.BootstrapViewForm;
 import com.helger.photon.bootstrap5.pages.AbstractBootstrapWebPageForm;
+import com.helger.photon.bootstrap5.pages.handler.AbstractBootstrapWebPageActionHandlerWithQuery;
 import com.helger.photon.bootstrap5.uictrls.datatables.BootstrapDTColAction;
 import com.helger.photon.bootstrap5.uictrls.datatables.BootstrapDataTables;
 import com.helger.photon.core.EPhotonCoreText;
@@ -62,15 +65,18 @@ import com.helger.photon.core.form.FormErrorList;
 import com.helger.photon.core.form.RequestField;
 import com.helger.photon.core.form.RequestFieldBoolean;
 import com.helger.photon.security.util.SecurityHelper;
+import com.helger.photon.uicore.css.CPageParam;
 import com.helger.photon.uicore.icon.EDefaultIcon;
 import com.helger.photon.uicore.page.EWebPageFormAction;
 import com.helger.photon.uicore.page.WebPageExecutionContext;
 import com.helger.photon.uictrls.datatables.DataTables;
 import com.helger.photon.uictrls.datatables.column.DTCol;
+import com.helger.url.ISimpleURL;
 
 /**
  * The report runs (ADR 0010). Every user may see them; only administrators may create a run
- * ("create report"). The worker of an instance does the work; this page only inserts rows.
+ * ("create report") and release a waiting replacement ("hand over anyway", ADR 0017). The worker of
+ * an instance does the work; this page only inserts and updates rows.
  *
  * @author Philip Helger
  */
@@ -82,12 +88,55 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
   private static final String FIELD_TSR = "tsr";
   private static final String FIELD_EUSR = "eusr";
   private static final String FIELD_HOLD = "hold";
+  private static final String ACTION_HAND_OVER_ANYWAY = "hand-over-anyway";
   private static final int MAX_RUNS_SHOWN = 500;
   private static final DateTimeFormatter DTF = DateTimeFormatter.ofPattern ("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.ROOT);
 
   public PageSecureRuns (@NonNull @Nonempty final String sID)
   {
     super (sID, "Runs");
+    addCustomHandler (ACTION_HAND_OVER_ANYWAY,
+                      new AbstractBootstrapWebPageActionHandlerWithQuery <CollectorRun, WebPageExecutionContext> (true,
+                                                                                                                  ACTION_HAND_OVER_ANYWAY,
+                                                                                                                  "hand-over-anyway-form")
+                      {
+                        @Override
+                        protected void showQuery (@NonNull final WebPageExecutionContext aWPEC,
+                                                  @NonNull final BootstrapForm aForm,
+                                                  @Nullable final CollectorRun aSelectedObject)
+                        {
+                          aForm.addChild (question ("Hand the run " +
+                                                    _getRunName (aSelectedObject) +
+                                                    " over now, although " +
+                                                    _getWaitReason (aSelectedObject) +
+                                                    "? OpenPeppol only processes the latest report it receives: if the Access Point still sends an older generation afterwards, that one wins."));
+                        }
+
+                        @Override
+                        protected void performAction (@NonNull final WebPageExecutionContext aWPEC,
+                                                      @Nullable final CollectorRun aSelectedObject)
+                        {
+                          final String sUserID = aWPEC.getLoggedInUserID ();
+                          if (StringHelper.isNotEmpty (sUserID) &&
+                              CollectorDBManager.getRunMgr ()
+                                                .setReleaseConfirmed (aSelectedObject.getRunID (), sUserID)
+                                                .isChanged ())
+                          {
+                            LOGGER.info ("User '" +
+                                         sUserID +
+                                         "' released the run " +
+                                         aSelectedObject.getRunID () +
+                                         " for the hand-over");
+                            aWPEC.postRedirectGetInternal (success ("The run " +
+                                                                    _getRunName (aSelectedObject) +
+                                                                    " was released. The worker hands it over."));
+                          }
+                          else
+                            aWPEC.postRedirectGetInternal (error ("The run " +
+                                                                  _getRunName (aSelectedObject) +
+                                                                  " could not be released - its state changed meanwhile."));
+                        }
+                      });
   }
 
   @NonNull
@@ -117,6 +166,40 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
            aRun.getGeneration ();
   }
 
+  /**
+   * @return Why a run in state CREATED waits for its hand-over, or <code>null</code> if it does not
+   *         wait.
+   */
+  @Nullable
+  private static String _getWaitReason (@NonNull final CollectorRun aRun)
+  {
+    if (aRun.getState () != ERunState.CREATED || aRun.isHold ())
+      return null;
+    return RunPlanningHelper.getHandOverWaitReason (aRun,
+                                                    CollectorDBManager.getRunMgr ().getAllRunsOfPeriod (aRun.getPeriod ()),
+                                                    CollectorSendingManager.getProfileID (),
+                                                    CollectorSendingManager.getProfile ().isStatusQuerySupported ());
+  }
+
+  @NonNull
+  private static String _getDeliveryStatus (@NonNull final CollectorRun aRun)
+  {
+    if (aRun.getState () != ERunState.HANDED_OVER)
+      return "-";
+    if (aRun.getDeliveryStatus () == null)
+      return aRun.getNextAttemptDT () != null ? "not known yet" : "not tracked";
+    return aRun.getDeliveryStatus ().getID () +
+           (aRun.getDeliveryStatusRaw () != null ? " (" + aRun.getDeliveryStatusRaw () + ")" : "");
+  }
+
+  @NonNull
+  private static ISimpleURL _createActionURL (@NonNull final WebPageExecutionContext aWPEC,
+                                              @NonNull final CollectorRun aRun,
+                                              @NonNull final String sAction)
+  {
+    return aWPEC.getSelfHref ().add (CPageParam.PARAM_ACTION, sAction).add (CPageParam.PARAM_OBJECT, aRun.getID ());
+  }
+
   @Override
   @Nullable
   protected CollectorRun getSelectedObject (@NonNull final WebPageExecutionContext aWPEC, @Nullable final String sID)
@@ -135,7 +218,24 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
     // Runs are never changed or deleted by hand
     if (eFormAction.isCreate ())
       return SecurityHelper.hasCurrentUserRole (CApp.ROLE_ADMIN_ID);
+    if (eFormAction == EWebPageFormAction.CUSTOM && aWPEC.hasAction (ACTION_HAND_OVER_ANYWAY))
+      return aSelectedObject != null &&
+             SecurityHelper.hasCurrentUserRole (CApp.ROLE_ADMIN_ID) &&
+             _getWaitReason (aSelectedObject) != null;
     return false;
+  }
+
+  @Override
+  protected void modifyViewToolbar (@NonNull final WebPageExecutionContext aWPEC,
+                                    @NonNull final CollectorRun aSelectedObject,
+                                    @NonNull final BootstrapButtonToolbar aToolbar)
+  {
+    if (SecurityHelper.hasCurrentUserRole (CApp.ROLE_ADMIN_ID) && _getWaitReason (aSelectedObject) != null)
+      aToolbar.addChild (new BootstrapButton ().addChild ("Hand over anyway")
+                                               .setOnClick (_createActionURL (aWPEC,
+                                                                              aSelectedObject,
+                                                                              ACTION_HAND_OVER_ANYWAY))
+                                               .setIcon (EDefaultIcon.YES));
   }
 
   @Override
@@ -167,6 +267,29 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Report ID")
                                                  .setCtrl (StringHelper.getNotEmpty (aSelectedObject.getReportID (),
                                                                                      "-")));
+    final String sWaitReason = _getWaitReason (aSelectedObject);
+    if (sWaitReason != null)
+      aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Waiting")
+                                                   .setCtrl ("The hand-over waits: " + sWaitReason));
+    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Sending profile")
+                                                 .setCtrl (StringHelper.getNotEmpty (aSelectedObject.getSendingProfile (),
+                                                                                     "-")));
+    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Message ID")
+                                                 .setCtrl (StringHelper.getNotEmpty (aSelectedObject.getSbdhInstanceID (),
+                                                                                     "-")));
+    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Handed over")
+                                                 .setCtrl (_getDT (aSelectedObject.getSubmittedDT ())));
+    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Sending report ID")
+                                                 .setCtrl (StringHelper.getNotEmpty (aSelectedObject.getSendingReportID (),
+                                                                                     "-")));
+    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Delivery status")
+                                                 .setCtrl (_getDeliveryStatus (aSelectedObject) +
+                                                           (aSelectedObject.getDeliveryStatusDT () != null ? ", queried " +
+                                                                                                             _getDT (aSelectedObject.getDeliveryStatusDT ())
+                                                                                                           : "")));
+    if (aSelectedObject.getReleaseConfirmedBy () != null)
+      aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Released by")
+                                                   .setCtrl (aSelectedObject.getReleaseConfirmedBy ()));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Failed attempts")
                                                  .setCtrl (Integer.toString (aSelectedObject.getAttemptCount ())));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Next attempt")
@@ -327,8 +450,10 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
     final Locale aDisplayLocale = aWPEC.getDisplayLocale ();
     final HCNodeList aNodeList = aWPEC.getNodeList ();
 
-    aNodeList.addChild (info ("Every report of a period is a run. The worker of an instance creates, validates and stores the report of a run in state PLANNED; " +
-                              "an INVALID report is never sent."));
+    aNodeList.addChild (info ("Every report of a period is a run. The worker of an instance creates, validates and stores the report of a run in state PLANNED " +
+                              "(an INVALID report is never sent) and hands it over with the sending profile '" +
+                              CollectorSendingManager.getProfileID () +
+                              "'. The delivery status is that of the Access Point; a run stays HANDED_OVER whatever it is."));
 
     if (isActionAllowed (aWPEC, EWebPageFormAction.CREATE, null))
     {
@@ -345,6 +470,7 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
                                         new DTCol ("State"),
                                         new DTCol ("Hold?"),
                                         new DTCol ("Items"),
+                                        new DTCol ("Delivery status"),
                                         new DTCol ("Failed attempts"),
                                         new DTCol ("Created"),
                                         new BootstrapDTColAction (aDisplayLocale)).setID (getID ());
@@ -357,6 +483,7 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
       aRow.addCell (aRun.getState ().getID ());
       aRow.addCell (EPhotonCoreText.getYesOrNo (aRun.isHold (), aDisplayLocale));
       aRow.addCell (aRun.getItemCount () == null ? "-" : aRun.getItemCount ().toString ());
+      aRow.addCell (_getDeliveryStatus (aRun));
       aRow.addCell (Integer.toString (aRun.getAttemptCount ()));
       aRow.addCell (_getDT (aRun.getCreatedDT ()));
       aRow.addCell (createEmptyAction ());

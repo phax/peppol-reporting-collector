@@ -28,6 +28,7 @@ import com.helger.annotation.Nonempty;
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.base.state.EChange;
 import com.helger.collection.commons.ICommonsList;
+import com.helger.peppol.reportingcollector.api.spi.EReportDeliveryStatus;
 import com.helger.peppol.reportingcollector.domain.CollectorRun;
 import com.helger.peppol.reportingcollector.domain.ERunState;
 import com.helger.peppol.reportingsupport.EPeppolReportType;
@@ -123,6 +124,23 @@ public interface IRunManager
                                 @NonNull @Nonempty Set <ERunState> aStates);
 
   /**
+   * Claim one run in state {@link ERunState#HANDED_OVER} whose next delivery status query is due
+   * and that was handed over at most the provided time ago.
+   *
+   * @param sLeaseOwner
+   *        The ID of the claiming instance. May neither be <code>null</code> nor empty.
+   * @param aLeaseDuration
+   *        How long the lease lasts. Must be positive.
+   * @param aMaxAge
+   *        The maximum time since the hand-over. May not be <code>null</code>.
+   * @return The claimed run with the new lease, or <code>null</code> if no query is due.
+   */
+  @Nullable
+  CollectorRun claimNextStatusQuery (@NonNull @Nonempty String sLeaseOwner,
+                                     @NonNull Duration aLeaseDuration,
+                                     @NonNull Duration aMaxAge);
+
+  /**
    * Extend the lease of a run that the caller holds.
    *
    * @param nID
@@ -202,4 +220,106 @@ public interface IRunManager
                          @NonNull @Nonempty String sLeaseOwner,
                          @NonNull @Nonempty String sError,
                          @NonNull Duration aRetryDelay);
+
+  /**
+   * Store the message ID and the sending profile of a run in state {@link ERunState#CREATED} or
+   * {@link ERunState#SUBMITTING} that the caller holds, and set the state
+   * {@link ERunState#SUBMITTING}. The lease is kept for the hand-over that follows.
+   *
+   * @param nID
+   *        The run ID.
+   * @param sLeaseOwner
+   *        The ID of the holding instance. May neither be <code>null</code> nor empty.
+   * @param sMessageID
+   *        The message ID (SBDH instance identifier). May neither be <code>null</code> nor empty.
+   * @param sSendingProfile
+   *        The ID of the sending profile. May neither be <code>null</code> nor empty.
+   * @return {@link EChange#CHANGED} if the run was updated, {@link EChange#UNCHANGED} if the caller
+   *         does not hold the lease any more or the state does not match.
+   */
+  @NonNull
+  EChange setSubmitting (long nID,
+                         @NonNull @Nonempty String sLeaseOwner,
+                         @NonNull @Nonempty String sMessageID,
+                         @NonNull @Nonempty String sSendingProfile);
+
+  /**
+   * Record the hand-over of a run in state {@link ERunState#SUBMITTING} that the caller holds: state
+   * {@link ERunState#HANDED_OVER}, hand-over time, no error, lease released.
+   *
+   * @param nID
+   *        The run ID.
+   * @param sLeaseOwner
+   *        The ID of the holding instance. May neither be <code>null</code> nor empty.
+   * @param sSendingReportID
+   *        The storage ID of the sending report. May be <code>null</code> if it could not be
+   *        stored.
+   * @param aStatusQueryDelay
+   *        The time until the first delivery status query, or <code>null</code> if the status is
+   *        not queried.
+   * @return {@link EChange#CHANGED} if the run was updated, {@link EChange#UNCHANGED} if the caller
+   *         does not hold the lease any more or the state does not match.
+   */
+  @NonNull
+  EChange setHandedOver (long nID,
+                         @NonNull @Nonempty String sLeaseOwner,
+                         @Nullable String sSendingReportID,
+                         @Nullable Duration aStatusQueryDelay);
+
+  /**
+   * Record the delivery status of a run in state {@link ERunState#HANDED_OVER} that the caller
+   * holds, and release the lease. The state does not change.
+   *
+   * @param nID
+   *        The run ID.
+   * @param sLeaseOwner
+   *        The ID of the holding instance. May neither be <code>null</code> nor empty.
+   * @param eStatus
+   *        The delivery status. May not be <code>null</code>.
+   * @param sStatusRaw
+   *        The own status value of the receiver. May be <code>null</code>.
+   * @param aNextQueryDelay
+   *        The time until the next query, or <code>null</code> for no further query.
+   * @return {@link EChange#CHANGED} if the run was updated, {@link EChange#UNCHANGED} if the caller
+   *         does not hold the lease any more or the state does not match.
+   */
+  @NonNull
+  EChange setDeliveryStatus (long nID,
+                             @NonNull @Nonempty String sLeaseOwner,
+                             @NonNull EReportDeliveryStatus eStatus,
+                             @Nullable String sStatusRaw,
+                             @Nullable Duration aNextQueryDelay);
+
+  /**
+   * Set the time of the next step of a run that the caller holds, without counting a failed
+   * attempt, and release the lease. Used for a replacement that has to wait and for the delivery
+   * status queries.
+   *
+   * @param nID
+   *        The run ID.
+   * @param sLeaseOwner
+   *        The ID of the holding instance. May neither be <code>null</code> nor empty.
+   * @param aDelay
+   *        The time from now until the next step, or <code>null</code> for "immediately" (states
+   *        processed by the worker) respectively "never" (status queries).
+   * @return {@link EChange#CHANGED} if the run was updated, {@link EChange#UNCHANGED} if the caller
+   *         does not hold the lease any more.
+   */
+  @NonNull
+  EChange postpone (long nID, @NonNull @Nonempty String sLeaseOwner, @Nullable Duration aDelay);
+
+  /**
+   * An operator confirms the hand-over of a replacement in state {@link ERunState#CREATED}
+   * although the delivery status of the previous generation is not final or not known ("hand over
+   * anyway", ADR 0017).
+   *
+   * @param nID
+   *        The run ID.
+   * @param sConfirmedBy
+   *        The ID of the UI user. May neither be <code>null</code> nor empty.
+   * @return {@link EChange#CHANGED} if the run was updated, {@link EChange#UNCHANGED} if the run is
+   *         not in state CREATED or was confirmed already.
+   */
+  @NonNull
+  EChange setReleaseConfirmed (long nID, @NonNull @Nonempty String sConfirmedBy);
 }

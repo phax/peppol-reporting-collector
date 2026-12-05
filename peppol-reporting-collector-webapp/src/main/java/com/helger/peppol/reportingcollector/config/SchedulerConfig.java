@@ -29,7 +29,9 @@ import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 
 import com.helger.peppol.reportingcollector.db.CollectorDBManager;
 import com.helger.peppol.reportingcollector.run.ReportCreator;
+import com.helger.peppol.reportingcollector.run.ReportHandOver;
 import com.helger.peppol.reportingcollector.run.RunWorker;
+import com.helger.peppol.reportingcollector.sending.CollectorSendingManager;
 import com.helger.scope.mgr.ScopeManager;
 
 /**
@@ -60,8 +62,15 @@ public class SchedulerConfig implements SchedulingConfigurer
                                                new ReportCreator (CollectorDBManager.getItemMgr (),
                                                                   CollectorDBManager.getReportStorage (),
                                                                   CollectorConfig.getSeatID ()),
+                                               new ReportHandOver (CollectorDBManager.getReportStorage (),
+                                                                   CollectorDBManager.getReportStorageReader (),
+                                                                   CollectorSendingManager.getProfileID (),
+                                                                   CollectorSendingManager.getProfile (),
+                                                                   CollectorSendingManager.getParties ()),
                                                CollectorConfig.getInstanceID (),
-                                               CollectorConfig.getWorkerLease ());
+                                               CollectorConfig.getWorkerLease (),
+                                               CollectorConfig.getSendingStatusInterval (),
+                                               CollectorConfig.getSendingStatusMaxAge ());
       final int nProcessed = aWorker.processAllDueRuns ();
       if (nProcessed > 0)
         LOGGER.info ("The worker processed " + nProcessed + " runs");

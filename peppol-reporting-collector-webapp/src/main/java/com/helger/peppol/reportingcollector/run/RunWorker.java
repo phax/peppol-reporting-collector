@@ -19,6 +19,7 @@ package com.helger.peppol.reportingcollector.run;
 import java.time.Duration;
 import java.util.EnumSet;
 import java.util.Set;
+import java.util.UUID;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -28,6 +29,8 @@ import org.slf4j.LoggerFactory;
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.style.VisibleForTesting;
 import com.helger.base.enforce.ValueEnforcer;
+import com.helger.peppol.reportingcollector.api.spi.EReportDeliveryStatus;
+import com.helger.peppol.reportingcollector.api.spi.ReportDeliveryStatus;
 import com.helger.peppol.reportingcollector.db.IRunManager;
 import com.helger.peppol.reportingcollector.domain.CollectorRun;
 import com.helger.peppol.reportingcollector.domain.ERunState;
@@ -38,8 +41,11 @@ import com.helger.peppol.reportingsupport.PeppolReportStoringResult;
  * state with the lease as condition. A failed step keeps the state and is retried with exponential
  * back-off. Every instance runs the same loop; there is no leader.
  * <p>
- * So far the only step is the report creation PLANNED &rarr; CREATED / INVALID (ADR 0008); the
- * hand-over follows with the sending profiles.
+ * The steps are the report creation PLANNED &rarr; CREATED / INVALID (ADR 0008) and the hand-over
+ * CREATED &rarr; SUBMITTING &rarr; HANDED_OVER through the sending profile (ADR 0017). A replacement is
+ * handed over only when the previous generation is final (ADR 0011). After the hand-over, the
+ * delivery status is queried until it is final, if the profile supports it; the state does not
+ * change any more.
  *
  * @author Philip Helger
  */
@@ -49,41 +55,65 @@ public final class RunWorker
   public static final Duration RETRY_DELAY_FIRST = Duration.ofMinutes (1);
   /** The maximum delay between two retries */
   public static final Duration RETRY_DELAY_MAX = Duration.ofHours (1);
-  /** The maximum number of runs processed in one pass */
+  /** The maximum number of runs processed in one pass, and of status queries */
   public static final int MAX_RUNS_PER_PASS = 100;
+  /** The delay until a replacement that waits for the previous generation is checked again */
+  public static final Duration GATE_RECHECK_DELAY = Duration.ofMinutes (1);
 
   private static final Logger LOGGER = LoggerFactory.getLogger (RunWorker.class);
-  private static final Set <ERunState> DUE_STATES = EnumSet.of (ERunState.PLANNED);
+  private static final Set <ERunState> DUE_STATES = EnumSet.of (ERunState.PLANNED,
+                                                                ERunState.CREATED,
+                                                                ERunState.SUBMITTING);
 
   private final IRunManager m_aRunMgr;
   private final IReportCreator m_aReportCreator;
+  private final IReportHandOver m_aHandOver;
   private final String m_sInstanceID;
   private final Duration m_aLease;
+  private final Duration m_aStatusInterval;
+  private final Duration m_aStatusMaxAge;
 
   /**
    * @param aRunMgr
    *        The run store. May not be <code>null</code>.
    * @param aReportCreator
    *        The report creation. May not be <code>null</code>.
+   * @param aHandOver
+   *        The hand-over through the sending profile. May not be <code>null</code>.
    * @param sInstanceID
    *        The ID of this instance, the lease owner. May neither be <code>null</code> nor empty.
    * @param aLease
    *        The lease length. Must be positive.
+   * @param aStatusInterval
+   *        The time between two delivery status queries of a run. Must be positive.
+   * @param aStatusMaxAge
+   *        How long after the hand-over the delivery status is queried at most. Must be positive.
    */
   public RunWorker (@NonNull final IRunManager aRunMgr,
                     @NonNull final IReportCreator aReportCreator,
+                    @NonNull final IReportHandOver aHandOver,
                     @NonNull @Nonempty final String sInstanceID,
-                    @NonNull final Duration aLease)
+                    @NonNull final Duration aLease,
+                    @NonNull final Duration aStatusInterval,
+                    @NonNull final Duration aStatusMaxAge)
   {
     ValueEnforcer.notNull (aRunMgr, "RunMgr");
     ValueEnforcer.notNull (aReportCreator, "ReportCreator");
+    ValueEnforcer.notNull (aHandOver, "HandOver");
     ValueEnforcer.notEmpty (sInstanceID, "InstanceID");
     ValueEnforcer.notNull (aLease, "Lease");
     ValueEnforcer.isTrue (aLease.isPositive (), "Lease must be positive");
+    ValueEnforcer.notNull (aStatusInterval, "StatusInterval");
+    ValueEnforcer.isTrue (aStatusInterval.isPositive (), "StatusInterval must be positive");
+    ValueEnforcer.notNull (aStatusMaxAge, "StatusMaxAge");
+    ValueEnforcer.isTrue (aStatusMaxAge.isPositive (), "StatusMaxAge must be positive");
     m_aRunMgr = aRunMgr;
     m_aReportCreator = aReportCreator;
+    m_aHandOver = aHandOver;
     m_sInstanceID = sInstanceID;
     m_aLease = aLease;
+    m_aStatusInterval = aStatusInterval;
+    m_aStatusMaxAge = aStatusMaxAge;
   }
 
   /**
@@ -206,6 +236,105 @@ public final class RunWorker
                    "' is not linked to the run; the instance holding the lease creates it again");
   }
 
+  private void _lostLease (@NonNull final CollectorRun aRun, @NonNull final String sWhat)
+  {
+    LOGGER.warn ("Run " + aRun.getRunID () + ": the lease was lost - " + sWhat);
+  }
+
+  /**
+   * @param aRun
+   *        A run in state CREATED. May not be <code>null</code>.
+   * @return <code>null</code> if the run may be handed over now, otherwise why it has to wait: an
+   *         older generation of the same report type is not final yet, or the delivery status of
+   *         the latest older generation handed over is not final (ADR 0011, ADR 0017).
+   */
+  @Nullable
+  @VisibleForTesting
+  String getHandOverWaitReason (@NonNull final CollectorRun aRun)
+  {
+    return RunPlanningHelper.getHandOverWaitReason (aRun,
+                                                    m_aRunMgr.getAllRunsOfPeriod (aRun.getPeriod ()),
+                                                    m_aHandOver.getProfileID (),
+                                                    m_aHandOver.isStatusQuerySupported ());
+  }
+
+  private void _handOver (@NonNull final CollectorRun aRun, @NonNull final String sMessageID)
+  {
+    final ReportHandOverResult aResult = m_aHandOver.handOver (aRun, sMessageID);
+    if (!aResult.isHandedOver ())
+    {
+      _stepFailed (aRun, "The report was not handed over: " + aResult.getErrorText ());
+      return;
+    }
+
+    final Duration aStatusQueryDelay = m_aHandOver.isStatusQuerySupported () ? m_aStatusInterval : null;
+    if (m_aRunMgr.setHandedOver (aRun.getRunID (), m_sInstanceID, aResult.getSendingReportID (), aStatusQueryDelay)
+                 .isChanged ())
+      LOGGER.info ("Run " +
+                   aRun.getRunID () +
+                   " (" +
+                   _getRunName (aRun) +
+                   "): handed over with message ID '" +
+                   sMessageID +
+                   "' via the sending profile '" +
+                   m_aHandOver.getProfileID () +
+                   "'");
+    else
+      _lostLease (aRun, "the report was handed over with message ID '" + sMessageID + "', but this is not recorded");
+  }
+
+  private void _startHandOver (@NonNull final CollectorRun aRun)
+  {
+    final String sWaitReason = getHandOverWaitReason (aRun);
+    if (sWaitReason != null)
+    {
+      LOGGER.debug ("Run " + aRun.getRunID () + " (" + _getRunName (aRun) + ") waits: " + sWaitReason);
+      if (m_aRunMgr.postpone (aRun.getRunID (), m_sInstanceID, GATE_RECHECK_DELAY).isUnchanged ())
+        _lostLease (aRun, "the wait is not recorded");
+      return;
+    }
+
+    // Stored before the first request, so that every later attempt uses the same message ID
+    final String sMessageID = UUID.randomUUID ().toString ();
+    if (m_aRunMgr.setSubmitting (aRun.getRunID (), m_sInstanceID, sMessageID, m_aHandOver.getProfileID ())
+                 .isUnchanged ())
+    {
+      _lostLease (aRun, "the hand-over is not started");
+      return;
+    }
+    _handOver (aRun, sMessageID);
+  }
+
+  private void _continueHandOver (@NonNull final CollectorRun aRun)
+  {
+    final String sMessageID = aRun.getSbdhInstanceID ();
+    if (sMessageID == null)
+    {
+      // Cannot happen: the message ID is stored together with the state
+      _stepFailed (aRun, "The run has no message ID");
+      return;
+    }
+    if (!m_aHandOver.getProfileID ().equals (aRun.getSendingProfile ()))
+    {
+      LOGGER.warn ("Run " +
+                   aRun.getRunID () +
+                   " (" +
+                   _getRunName (aRun) +
+                   ") was started with the sending profile '" +
+                   aRun.getSendingProfile () +
+                   "' - continuing with the configured profile '" +
+                   m_aHandOver.getProfileID () +
+                   "' and the same message ID");
+      if (m_aRunMgr.setSubmitting (aRun.getRunID (), m_sInstanceID, sMessageID, m_aHandOver.getProfileID ())
+                   .isUnchanged ())
+      {
+        _lostLease (aRun, "the hand-over is not continued");
+        return;
+      }
+    }
+    _handOver (aRun, sMessageID);
+  }
+
   /**
    * Claim one due run and do its next step.
    *
@@ -222,6 +351,12 @@ public final class RunWorker
       case PLANNED:
         _createReport (aRun);
         break;
+      case CREATED:
+        _startHandOver (aRun);
+        break;
+      case SUBMITTING:
+        _continueHandOver (aRun);
+        break;
       default:
         // Cannot happen with the states claimed
         LOGGER.error ("Run " + aRun.getRunID () + " was claimed in the unexpected state " + aRun.getState ());
@@ -232,15 +367,101 @@ public final class RunWorker
   }
 
   /**
-   * Process due runs until none is due any more, at most {@value #MAX_RUNS_PER_PASS}.
+   * Claim one run whose delivery status query is due and query it.
+   *
+   * @return <code>true</code> if a run was processed, <code>false</code> if no query was due.
+   */
+  public boolean processNextStatusQuery ()
+  {
+    final CollectorRun aRun = m_aRunMgr.claimNextStatusQuery (m_sInstanceID, m_aLease, m_aStatusMaxAge);
+    if (aRun == null)
+      return false;
+
+    final String sMessageID = aRun.getSbdhInstanceID ();
+    if (sMessageID == null ||
+        !m_aHandOver.isStatusQuerySupported () ||
+        !m_aHandOver.getProfileID ().equals (aRun.getSendingProfile ()))
+    {
+      LOGGER.info ("Run " +
+                   aRun.getRunID () +
+                   " (" +
+                   _getRunName (aRun) +
+                   "): the delivery status cannot be queried with the sending profile '" +
+                   m_aHandOver.getProfileID () +
+                   "' - no further queries");
+      if (m_aRunMgr.postpone (aRun.getRunID (), m_sInstanceID, null).isUnchanged ())
+        _lostLease (aRun, "the end of the queries is not recorded");
+      return true;
+    }
+
+    // Only the latest generation handed over matters
+    final boolean bSuperseded = m_aRunMgr.getAllRunsOfPeriod (aRun.getPeriod ())
+                                         .containsAny (x -> x.getReportType () == aRun.getReportType () &&
+                                                            x.getGeneration () > aRun.getGeneration () &&
+                                                            x.getState () == ERunState.HANDED_OVER);
+    if (bSuperseded)
+    {
+      LOGGER.info ("Run " +
+                   aRun.getRunID () +
+                   " (" +
+                   _getRunName (aRun) +
+                   "): a newer generation was handed over - no further status queries");
+      if (m_aRunMgr.postpone (aRun.getRunID (), m_sInstanceID, null).isUnchanged ())
+        _lostLease (aRun, "the end of the queries is not recorded");
+      return true;
+    }
+
+    final ReportDeliveryStatus aStatus = m_aHandOver.queryDeliveryStatus (sMessageID);
+    if (aStatus == null)
+    {
+      // The previous status is kept
+      if (m_aRunMgr.postpone (aRun.getRunID (), m_sInstanceID, m_aStatusInterval).isUnchanged ())
+        _lostLease (aRun, "the failed query is not recorded");
+      return true;
+    }
+
+    final boolean bFinal = aStatus.getStatus ().isFinal ();
+    if (m_aRunMgr.setDeliveryStatus (aRun.getRunID (),
+                                     m_sInstanceID,
+                                     aStatus.getStatus (),
+                                     aStatus.getRawValue (),
+                                     bFinal ? null : m_aStatusInterval)
+                 .isChanged ())
+    {
+      if (aStatus.getStatus () != aRun.getDeliveryStatus ())
+      {
+        final String sMsg = "Run " +
+                            aRun.getRunID () +
+                            " (" +
+                            _getRunName (aRun) +
+                            "): delivery status " +
+                            aStatus.getStatus ().getID () +
+                            (aStatus.getRawValue () != null ? " ('" + aStatus.getRawValue () + "')" : "");
+        if (aStatus.getStatus () == EReportDeliveryStatus.FAILED)
+          LOGGER.error (sMsg + " - the report was not delivered; decide whether to create a new generation");
+        else
+          LOGGER.info (sMsg);
+      }
+    }
+    else
+      _lostLease (aRun, "the delivery status is not recorded");
+    return true;
+  }
+
+  /**
+   * Process due runs until none is due any more, then the due delivery status queries, at most
+   * {@value #MAX_RUNS_PER_PASS} of each.
    *
    * @return The number of runs processed.
    */
   public int processAllDueRuns ()
   {
-    int ret = 0;
-    while (ret < MAX_RUNS_PER_PASS && processNextDueRun ())
-      ret++;
-    return ret;
+    int nSteps = 0;
+    while (nSteps < MAX_RUNS_PER_PASS && processNextDueRun ())
+      nSteps++;
+    int nQueries = 0;
+    while (nQueries < MAX_RUNS_PER_PASS && processNextStatusQuery ())
+      nQueries++;
+    return nSteps + nQueries;
   }
 }

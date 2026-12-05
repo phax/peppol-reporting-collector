@@ -49,6 +49,15 @@
       <groupId>com.helger.peppol</groupId>
       <artifactId>peppol-reporting-support</artifactId>
     </dependency>
+    <!-- Sending profile phoss-ap: HTTP and JSON (ADR 0009) -->
+    <dependency>
+      <groupId>com.helger.web</groupId>
+      <artifactId>ph-httpclient</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.helger.commons</groupId>
+      <artifactId>ph-json</artifactId>
+    </dependency>
     <dependency>
       <groupId>com.helger.db</groupId>
       <artifactId>ph-db-jdbc</artifactId>
