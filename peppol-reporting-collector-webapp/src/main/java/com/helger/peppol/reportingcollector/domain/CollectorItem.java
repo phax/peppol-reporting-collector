@@ -23,6 +23,7 @@ import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.peppol.reporting.api.PeppolReportingItem;
+import com.helger.peppol.reporting.api.PeppolReportingItemWithID;
 
 /**
  * One reporting item of an envelope, as it is stored in <code>rc_item</code>: the item ID of the
@@ -33,7 +34,8 @@ import com.helger.peppol.reporting.api.PeppolReportingItem;
 @Immutable
 public final class CollectorItem
 {
-  public static final int MAX_LEN_ITEM_ID = 128;
+  /** The limit of peppol-reporting, never an own number (U1) */
+  public static final int MAX_LEN_ITEM_ID = PeppolReportingItemWithID.MAX_LEN_ITEM_ID;
 
   private final String m_sItemID;
   private final PeppolReportingItem m_aItem;

@@ -17,6 +17,7 @@
 package com.helger.peppol.reportingcollector.db;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -24,7 +25,9 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.Nonempty;
+import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.base.state.ESuccess;
+import com.helger.collection.commons.ICommonsMap;
 import com.helger.peppol.reporting.api.PeppolReportingItem;
 import com.helger.peppol.reportingcollector.domain.CollectorItem;
 
@@ -57,6 +60,32 @@ public interface IItemManager
    * @return The number of stored items of all sources.
    */
   long getItemCount ();
+
+  /**
+   * @param sSourceID
+   *        The source ID. May be <code>null</code>.
+   * @return The number of stored items of the source.
+   * @throws CollectorDBException
+   *         if the database could not be read
+   */
+  long getItemCount (@Nullable String sSourceID);
+
+  /**
+   * Read stored items of one source, e.g. to compare duplicates with what is stored (Q9).
+   *
+   * @param sSourceID
+   *        The source ID. May neither be <code>null</code> nor empty.
+   * @param aItemIDs
+   *        The item IDs to read. May not be <code>null</code>.
+   * @return A map from item ID to the stored item; item IDs that are not stored are missing. Never
+   *         <code>null</code>.
+   * @throws CollectorDBException
+   *         if the database could not be read
+   */
+  @NonNull
+  @ReturnsMutableCopy
+  ICommonsMap <String, CollectorItem> getAllItems (@NonNull @Nonempty String sSourceID,
+                                                   @NonNull Collection <String> aItemIDs);
 
   /**
    * Pass every item with an exchange date in the provided range to the consumer, while the result is

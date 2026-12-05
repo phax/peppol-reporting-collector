@@ -43,12 +43,17 @@ import com.helger.peppol.reportingcollector.CollectorApplication;
 @SpringBootTest (classes = CollectorApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public abstract class AbstractWebAppTest
 {
+  /** The Seat ID of the test deployment */
+  public static final String SEAT_ID = "POP000123";
+
   static
   {
     try
     {
       // The ph-oton data path must be set before the context starts
       System.setProperty ("global.datapath", Files.createTempDirectory ("peppol-reporting-collector-test").toString () + "/");
+      // The Seat ID is mandatory (startup check "seat-id")
+      System.setProperty ("peppol.collector.seatid", SEAT_ID);
     }
     catch (final IOException ex)
     {

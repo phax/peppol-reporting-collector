@@ -97,14 +97,18 @@ public final class SecureAccessTest extends AbstractWebAppTest
     }
   }
 
-  /** @return The IDs of all menu items of the secure application that are located below "admin" */
+  /**
+   * @return The IDs of all menu items of the secure application that need the admin role: all except
+   *         start, account and sources
+   */
   private static List <String> _getAdminPageIDs ()
   {
     final List <String> ret = new ArrayList <> ();
     PhotonGlobalState.state (CApplicationID.APP_ID_SECURE).getMenuTree ().iterateAllMenuObjects (aObj -> {
       if (aObj instanceof final IMenuItemPage aPage &&
           !aPage.getID ().startsWith ("start") &&
-          !aPage.getID ().startsWith ("account"))
+          !aPage.getID ().startsWith ("account") &&
+          !aPage.getID ().equals (CMenuSecure.MENU_SOURCES))
         ret.add (aObj.getID ());
     });
     return ret;

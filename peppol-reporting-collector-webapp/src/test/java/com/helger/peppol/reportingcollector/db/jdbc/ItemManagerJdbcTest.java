@@ -37,6 +37,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import com.helger.collection.commons.ICommonsMap;
+import com.helger.peppol.reporting.api.EReportingDirection;
 import com.helger.peppol.reporting.api.PeppolReportingItem;
 import com.helger.peppol.reportingcollector.db.IItemManager;
 import com.helger.peppol.reportingcollector.db.StoreItemsResult;
@@ -57,7 +59,7 @@ public final class ItemManagerJdbcTest
   public static void beforeAll ()
   {
     s_aTestDB = new TestDatabase (Clock.systemUTC ());
-    for (final String sSourceID : new String [] { "src-basic", "src-parallel", "src-range" })
+    for (final String sSourceID : new String [] { "src-basic", "src-parallel", "src-range", "src-read" })
       assertNotNull (s_aTestDB.getDatabase ().getSourceMgr ().createSource (sSourceID, sSourceID, "hash-" + sSourceID));
   }
 
@@ -198,5 +200,42 @@ public final class ItemManagerJdbcTest
     }
     // The stored values are read back unchanged
     assertEquals (TestItems.createItem (aStart), aRead.get (0));
+  }
+
+  @Test
+  public void testCountAndReadOfSource ()
+  {
+    final IItemManager aMgr = s_aTestDB.getDatabase ().getItemMgr ();
+    assertEquals (0, aMgr.getItemCount ("src-read"));
+    assertEquals (0, aMgr.getItemCount ((String) null));
+
+    final CollectorItem aRecv = new CollectorItem ("r2",
+                                                   PeppolReportingItem.builder ()
+                                                                      .exchangeDateTime (EXCHANGE_DT.plusNanos (123_000_000))
+                                                                      .direction (EReportingDirection.RECEIVING)
+                                                                      .c2ID ("PDE000001")
+                                                                      .c3ID ("POP000123")
+                                                                      .docTypeIDScheme ("busdox-docid-qns")
+                                                                      .docTypeIDValue ("urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0::2.1")
+                                                                      .processIDScheme ("cenbii-procid-ubl")
+                                                                      .processIDValue ("urn:fdc:peppol.eu:2017:poacc:billing:01:1.0")
+                                                                      .transportProtocol ("peppol-transport-as4-v2_0")
+                                                                      .c1CountryCode ("DE")
+                                                                      .c4CountryCode ("AT")
+                                                                      .endUserID ("9915:receiver")
+                                                                      .build (),
+                                                   1);
+    assertNotNull (aMgr.storeItems ("src-read", List.of (TestItems.createCollectorItem ("r1", EXCHANGE_DT), aRecv)));
+    assertEquals (2, aMgr.getItemCount ("src-read"));
+
+    final ICommonsMap <String, CollectorItem> aRead = aMgr.getAllItems ("src-read", List.of ("r1", "r2", "r-missing"));
+    assertEquals (2, aRead.size ());
+    assertEquals (TestItems.createItem (EXCHANGE_DT), aRead.get ("r1").getItem ());
+    assertEquals (aRecv.getItem (), aRead.get ("r2").getItem ());
+    assertEquals (1, aRead.get ("r2").getItemVersion ());
+
+    // Other sources are not visible
+    assertTrue (aMgr.getAllItems ("src-basic", List.of ("r1", "r2")).isEmpty ());
+    assertTrue (aMgr.getAllItems ("src-read", List.of ()).isEmpty ());
   }
 }

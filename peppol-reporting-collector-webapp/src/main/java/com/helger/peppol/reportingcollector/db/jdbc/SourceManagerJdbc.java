@@ -28,12 +28,14 @@ import org.slf4j.LoggerFactory;
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.base.enforce.ValueEnforcer;
+import com.helger.base.state.EChange;
 import com.helger.base.string.StringHelper;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.db.jdbc.callback.ConstantPreparedStatementDataProvider;
 import com.helger.db.jdbc.executor.DBExecutor;
 import com.helger.db.jdbc.executor.DBResultRow;
+import com.helger.peppol.reportingcollector.db.CollectorDBException;
 import com.helger.peppol.reportingcollector.db.ISourceManager;
 import com.helger.peppol.reportingcollector.domain.CollectorSource;
 
@@ -82,9 +84,33 @@ public class SourceManagerJdbc extends AbstractCollectorJdbcManager implements I
                                                                       sWhereColumn +
                                                                       "=?",
                                                                       new ConstantPreparedStatementDataProvider (sValue));
-    if (aRows == null || aRows.isEmpty ())
+    if (aRows == null)
+      throw new CollectorDBException ("Failed to read the source by " + sWhereColumn + " - see the preceding log");
+    if (aRows.isEmpty ())
       return null;
     return _toSource (aRows.getFirstOrNull ());
+  }
+
+  @NonNull
+  private EChange _update (@NonNull final String sSourceID,
+                           @NonNull final String sWhat,
+                           @NonNull final String sSetClause,
+                           @Nullable final String sExtraCondition,
+                           @NonNull final Object... aSetValues)
+  {
+    final Object [] aValues = new Object [aSetValues.length + 1];
+    System.arraycopy (aSetValues, 0, aValues, 0, aSetValues.length);
+    aValues[aSetValues.length] = sSourceID;
+    final long nUpdated = newExecutor ().insertOrUpdateOrDelete ("UPDATE " +
+                                                                 m_sTableName +
+                                                                 " SET " +
+                                                                 sSetClause +
+                                                                 " WHERE source_id=?" +
+                                                                 (sExtraCondition == null ? "" : " AND " + sExtraCondition),
+                                                                 new ConstantPreparedStatementDataProvider (aValues));
+    if (nUpdated < 0)
+      LOGGER.warn ("Failed to " + sWhat + " of source '" + sSourceID + "' - see the preceding log");
+    return EChange.valueOf (nUpdated > 0);
   }
 
   @Nullable
@@ -143,9 +169,64 @@ public class SourceManagerJdbc extends AbstractCollectorJdbcManager implements I
                                                                       m_sTableName +
                                                                       " ORDER BY source_id");
     final ICommonsList <CollectorSource> ret = new CommonsArrayList <> ();
-    if (aRows != null)
-      for (final DBResultRow aRow : aRows)
-        ret.add (_toSource (aRow));
+    if (aRows == null)
+      throw new CollectorDBException ("Failed to read all sources - see the preceding log");
+    for (final DBResultRow aRow : aRows)
+      ret.add (_toSource (aRow));
     return ret;
+  }
+
+  @NonNull
+  public EChange updateSource (@Nullable final String sSourceID, @NonNull final String sDisplayName, final boolean bEnabled)
+  {
+    ValueEnforcer.notNull (sDisplayName, "DisplayName");
+    ValueEnforcer.isTrue (sDisplayName.length () <= CollectorSource.MAX_LEN_DISPLAY_NAME,
+                          () -> "DisplayName is longer than " + CollectorSource.MAX_LEN_DISPLAY_NAME + " characters");
+    if (StringHelper.isEmpty (sSourceID))
+      return EChange.UNCHANGED;
+    return _update (sSourceID, "update the settings", "display_name=?, enabled=?", null, sDisplayName, Boolean.valueOf (bEnabled));
+  }
+
+  @NonNull
+  public EChange rotateToken (@Nullable final String sSourceID, @NonNull @Nonempty final String sNewTokenHash)
+  {
+    ValueEnforcer.notEmpty (sNewTokenHash, "NewTokenHash");
+    if (StringHelper.isEmpty (sSourceID))
+      return EChange.UNCHANGED;
+    return _update (sSourceID, "replace the token", "token_hash=?", null, sNewTokenHash);
+  }
+
+  @NonNull
+  public EChange confirmOwnReportingOff (@Nullable final String sSourceID, @NonNull @Nonempty final String sUserID)
+  {
+    ValueEnforcer.notEmpty (sUserID, "UserID");
+    ValueEnforcer.isTrue (sUserID.length () <= CollectorSource.MAX_LEN_USER_ID,
+                          () -> "UserID is longer than " + CollectorSource.MAX_LEN_USER_ID + " characters");
+    if (StringHelper.isEmpty (sSourceID))
+      return EChange.UNCHANGED;
+    // The first confirmation is kept
+    return _update (sSourceID,
+                    "confirm the switched off own reporting",
+                    "own_reporting_off_dt=?, own_reporting_off_by=?",
+                    "own_reporting_off_dt IS NULL",
+                    toDB (now ()),
+                    sUserID);
+  }
+
+  @NonNull
+  public EChange updateLastSubmission (@Nullable final String sSourceID, @Nullable final OffsetDateTime aMaxExchangeDT)
+  {
+    if (StringHelper.isEmpty (sSourceID))
+      return EChange.UNCHANGED;
+    if (aMaxExchangeDT == null)
+      return _update (sSourceID, "update the last submission", "last_submission_dt=?", null, toDB (now ()));
+    // The exchange date time only moves forward
+    return _update (sSourceID,
+                    "update the last submission",
+                    "last_submission_dt=?, last_exchange_dt=CASE WHEN last_exchange_dt IS NULL OR last_exchange_dt<? THEN ? ELSE last_exchange_dt END",
+                    null,
+                    toDB (now ()),
+                    toDB (aMaxExchangeDT),
+                    toDB (aMaxExchangeDT));
   }
 }

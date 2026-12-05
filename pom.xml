@@ -73,13 +73,15 @@
     <!-- Snapshot: the version peppol-ap-support 3.0.0 is built with -->
     <ph-db.version>8.5.5-SNAPSHOT</ph-db.version>
     <ph-oton.version>10.9.0</ph-oton.version>
-    <ph-oton-bootstrap5.version>1.0.3</ph-oton-bootstrap5.version>
+    <ph-oton-bootstrap5.version>1.0.4</ph-oton-bootstrap5.version>
     <peppol-commons.version>13.4.0</peppol-commons.version>
     <!-- Snapshots until released: 5.0.1 for the shared MongoDB client and the smaller EUSR heap,
          3.0.0 for the result types with storage IDs and reports of 100 MB and more -->
     <peppol-reporting.version>5.0.1-SNAPSHOT</peppol-reporting.version>
     <peppol-ap-support.version>3.0.0-SNAPSHOT</peppol-ap-support.version>
 
+    <!-- The version of phoss AP -->
+    <springdoc.version>3.2.1</springdoc.version>
     <flyway.version>13.13.0</flyway.version>
     <postgres.version>42.7.15</postgres.version>
   </properties>
@@ -166,6 +168,13 @@
         <groupId>org.postgresql</groupId>
         <artifactId>postgresql</artifactId>
         <version>${postgres.version}</version>
+      </dependency>
+
+      <!-- OpenAPI description of the ingest API -->
+      <dependency>
+        <groupId>org.springdoc</groupId>
+        <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
+        <version>${springdoc.version}</version>
       </dependency>
 
       <!-- JUnit 4 for the modules without Spring (SPITestHelper of ph-unittest-support-ext) -->

@@ -18,9 +18,13 @@ package com.helger.peppol.reportingcollector.config;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.util.unit.DataSize;
 
 import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.debug.GlobalDebug;
+import com.helger.base.string.StringHelper;
 import com.helger.config.ConfigFactory;
 import com.helger.config.IConfig;
 
@@ -33,8 +37,12 @@ import com.helger.config.IConfig;
 @Immutable
 public final class CollectorConfig
 {
+  private static final Logger LOGGER = LoggerFactory.getLogger (CollectorConfig.class);
+
   /** The default <code>max-age</code> of the HSTS header: one year */
   public static final long DEFAULT_HSTS_MAX_AGE_SECONDS = 31_536_000L;
+  /** The default maximum size of an ingest API request */
+  public static final DataSize DEFAULT_API_MAX_REQUEST_SIZE = DataSize.ofMegabytes (1);
 
   private CollectorConfig ()
   {}
@@ -112,5 +120,51 @@ public final class CollectorConfig
     final long ret = getConfig ().getAsLong ("peppol.collector.security.hsts.max-age-seconds",
                                              DEFAULT_HSTS_MAX_AGE_SECONDS);
     return ret >= 0 ? ret : DEFAULT_HSTS_MAX_AGE_SECONDS;
+  }
+
+  /**
+   * @return The Seat ID of the reporting service provider of this deployment (ADR 0003), e.g.
+   *         <code>POP000123</code>. May be <code>null</code> or empty if not configured, which the
+   *         startup check <code>seat-id</code> refuses.
+   */
+  @Nullable
+  public static String getSeatID ()
+  {
+    return getConfig ().getAsString ("peppol.collector.seatid");
+  }
+
+  /**
+   * @return <code>true</code> if the HTTP ingest API <code>POST /api/reporting/items</code> is
+   *         enabled. Defaults to <code>true</code>.
+   */
+  public static boolean isIngestHttpEnabled ()
+  {
+    return getConfig ().getAsBoolean ("peppol.collector.ingest.http.enabled", true);
+  }
+
+  /**
+   * @return The maximum size in bytes of an ingest API request; larger requests are refused with
+   *         HTTP 413. Configured in the syntax of Spring Boot, e.g. <code>1MB</code> or
+   *         <code>512KB</code>. Defaults to 1 MB.
+   */
+  public static long getApiMaxRequestSizeBytes ()
+  {
+    final String sKey = "peppol.collector.api.max-request-size";
+    final String sValue = getConfig ().getAsString (sKey);
+    if (StringHelper.isNotEmpty (sValue))
+    {
+      try
+      {
+        final long ret = DataSize.parse (sValue.trim ()).toBytes ();
+        if (ret > 0)
+          return ret;
+        LOGGER.warn ("The configuration property '" + sKey + "' must be positive - using the default");
+      }
+      catch (final IllegalArgumentException ex)
+      {
+        LOGGER.warn ("The configuration property '" + sKey + "' has the invalid value '" + sValue + "' - using the default");
+      }
+    }
+    return DEFAULT_API_MAX_REQUEST_SIZE.toBytes ();
   }
 }

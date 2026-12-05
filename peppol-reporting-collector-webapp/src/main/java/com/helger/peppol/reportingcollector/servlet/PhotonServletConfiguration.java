@@ -29,6 +29,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 
+import com.helger.base.string.StringHelper;
 import com.helger.photon.bootstrap5.stub.init.PhotonStubServletInitializer;
 
 import jakarta.servlet.Servlet;
@@ -62,6 +63,18 @@ public class PhotonServletConfiguration
   public ServletContextInitializer photonStubServletInitializer ()
   {
     return aSC -> {
+      // The path /api/* belongs to the ingest API (Spring MVC); the application has no ph-oton API
+      final String sDisabled = aSC.getInitParameter (PhotonStubServletInitializer.INIT_PARAMETER_DISABLED_SERVLETS);
+      if (StringHelper.isEmpty (sDisabled))
+        aSC.setInitParameter (PhotonStubServletInitializer.INIT_PARAMETER_DISABLED_SERVLETS,
+                              PhotonStubServletInitializer.SERVLET_NAME_API);
+      else
+        if (!PhotonStubServletInitializer.getDisabledServletNames (aSC).contains (PhotonStubServletInitializer.SERVLET_NAME_API))
+          throw new IllegalStateException ("The context parameter '" +
+                                           PhotonStubServletInitializer.INIT_PARAMETER_DISABLED_SERVLETS +
+                                           "' must contain '" +
+                                           PhotonStubServletInitializer.SERVLET_NAME_API +
+                                           "', because /api/* is the path of the ingest API");
       LOGGER.info ("Registering the ph-oton stub servlets via Spring Boot");
       PhotonStubServletInitializer.registerServlets (aSC);
     };

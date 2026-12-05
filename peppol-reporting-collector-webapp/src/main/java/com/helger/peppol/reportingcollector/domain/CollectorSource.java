@@ -24,6 +24,7 @@ import org.jspecify.annotations.Nullable;
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.enforce.ValueEnforcer;
+import com.helger.base.id.IHasID;
 import com.helger.base.tostring.ToStringGenerator;
 
 /**
@@ -33,7 +34,7 @@ import com.helger.base.tostring.ToStringGenerator;
  * @author Philip Helger
  */
 @Immutable
-public final class CollectorSource
+public final class CollectorSource implements IHasID <String>
 {
   public static final int MAX_LEN_SOURCE_ID = 64;
   public static final int MAX_LEN_DISPLAY_NAME = 255;
@@ -77,6 +78,16 @@ public final class CollectorSource
   @NonNull
   @Nonempty
   public String getSourceID ()
+  {
+    return m_sSourceID;
+  }
+
+  /**
+   * @return The source ID, for the UI. Same as {@link #getSourceID()}.
+   */
+  @NonNull
+  @Nonempty
+  public String getID ()
   {
     return m_sSourceID;
   }

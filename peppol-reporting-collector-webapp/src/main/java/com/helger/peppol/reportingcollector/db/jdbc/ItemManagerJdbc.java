@@ -19,6 +19,7 @@ package com.helger.peppol.reportingcollector.db.jdbc;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -29,19 +30,25 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.helger.annotation.Nonempty;
+import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.numeric.mutable.MutableInt;
 import com.helger.base.state.ESuccess;
+import com.helger.base.string.StringHelper;
 import com.helger.base.wrapper.Wrapper;
 import com.helger.collection.commons.CommonsArrayList;
+import com.helger.collection.commons.CommonsHashMap;
 import com.helger.collection.commons.ICommonsList;
+import com.helger.collection.commons.ICommonsMap;
 import com.helger.db.api.EDatabaseSystemType;
 import com.helger.db.api.helper.DBValueHelper;
 import com.helger.db.jdbc.callback.ConstantPreparedStatementDataProvider;
 import com.helger.db.jdbc.callback.IResultSetRowCallback;
 import com.helger.db.jdbc.executor.DBExecutor;
+import com.helger.db.jdbc.executor.DBResultRow;
 import com.helger.peppol.reporting.api.EReportingDirection;
 import com.helger.peppol.reporting.api.PeppolReportingItem;
+import com.helger.peppol.reportingcollector.db.CollectorDBException;
 import com.helger.peppol.reportingcollector.db.IItemManager;
 import com.helger.peppol.reportingcollector.db.StoreItemsResult;
 import com.helger.peppol.reportingcollector.domain.CollectorItem;
@@ -55,6 +62,7 @@ import com.helger.peppol.reportingcollector.domain.CollectorItem;
 public class ItemManagerJdbc extends AbstractCollectorJdbcManager implements IItemManager
 {
   private static final Logger LOGGER = LoggerFactory.getLogger (ItemManagerJdbc.class);
+  private static final String ITEM_COLS = "exchangedt, sending, c2id, c3id, dtscheme, dtvalue, procscheme, procvalue, tp, c1cc, c4cc, enduserid";
   private static final String INSERT_COLS = "source_id, item_id, received_dt, exchangedt, sending, c2id, c3id, dtscheme, dtvalue, procscheme, procvalue, tp, c1cc, c4cc, enduserid, item_version";
 
   private final String m_sTableName;
@@ -81,6 +89,30 @@ public class ItemManagerJdbc extends AbstractCollectorJdbcManager implements IIt
                                                      eDBType.getID () +
                                                      " is not supported for items");
     };
+  }
+
+  /**
+   * Map the columns {@link #ITEM_COLS} of a row, starting at the provided index, to an item.
+   */
+  @NonNull
+  private static PeppolReportingItem _toItem (@NonNull final DBResultRow aRow, final int nFirstIndex)
+  {
+    final int i = nFirstIndex;
+    return PeppolReportingItem.builder ()
+                              .exchangeDateTimeInUTC (aRow.getAsLocalDateTime (i))
+                              .direction (aRow.getAsBoolean (i + 1) ? EReportingDirection.SENDING
+                                                                    : EReportingDirection.RECEIVING)
+                              .c2ID (aRow.getAsString (i + 2))
+                              .c3ID (aRow.getAsString (i + 3))
+                              .docTypeIDScheme (aRow.getAsString (i + 4))
+                              .docTypeIDValue (aRow.getAsString (i + 5))
+                              .processIDScheme (aRow.getAsString (i + 6))
+                              .processIDValue (aRow.getAsString (i + 7))
+                              .transportProtocol (aRow.getAsString (i + 8))
+                              .c1CountryCode (aRow.getAsString (i + 9))
+                              .c4CountryCode (aRow.getAsString (i + 10))
+                              .endUserID (aRow.getAsString (i + 11))
+                              .build ();
   }
 
   @NonNull
@@ -171,6 +203,59 @@ public class ItemManagerJdbc extends AbstractCollectorJdbcManager implements IIt
     return newExecutor ().queryCount ("SELECT COUNT(*) FROM " + m_sTableName);
   }
 
+  public long getItemCount (@Nullable final String sSourceID)
+  {
+    if (StringHelper.isEmpty (sSourceID))
+      return 0;
+    final long ret = newExecutor ().queryCount ("SELECT COUNT(*) FROM " + m_sTableName + " WHERE source_id=?",
+                                                new ConstantPreparedStatementDataProvider (sSourceID));
+    if (ret < 0)
+      throw new CollectorDBException ("Failed to count the items of source '" + sSourceID + "' - see the preceding log");
+    return ret;
+  }
+
+  @NonNull
+  @ReturnsMutableCopy
+  public ICommonsMap <String, CollectorItem> getAllItems (@NonNull @Nonempty final String sSourceID,
+                                                          @NonNull final Collection <String> aItemIDs)
+  {
+    ValueEnforcer.notEmpty (sSourceID, "SourceID");
+    ValueEnforcer.noNullValue (aItemIDs, "ItemIDs");
+
+    final ICommonsMap <String, CollectorItem> ret = new CommonsHashMap <> ();
+    if (aItemIDs.isEmpty ())
+      return ret;
+
+    final StringBuilder aSQL = new StringBuilder ("SELECT item_id, item_version, ").append (ITEM_COLS)
+                                                                                   .append (" FROM ")
+                                                                                   .append (m_sTableName)
+                                                                                   .append (" WHERE source_id=? AND item_id IN (");
+    final Object [] aValues = new Object [aItemIDs.size () + 1];
+    aValues[0] = sSourceID;
+    int nIndex = 1;
+    for (final String sItemID : aItemIDs)
+    {
+      aSQL.append (nIndex == 1 ? "?" : ", ?");
+      aValues[nIndex++] = sItemID;
+    }
+    aSQL.append (')');
+
+    final ICommonsList <DBResultRow> aRows = newExecutor ().queryAll (aSQL.toString (),
+                                                                      new ConstantPreparedStatementDataProvider (aValues));
+    if (aRows == null)
+      throw new CollectorDBException ("Failed to read " +
+                                      aItemIDs.size () +
+                                      " items of source '" +
+                                      sSourceID +
+                                      "' - see the preceding log");
+    for (final DBResultRow aRow : aRows)
+    {
+      final String sItemID = aRow.getAsString (0);
+      ret.put (sItemID, new CollectorItem (sItemID, _toItem (aRow, 2), aRow.getAsInt (1)));
+    }
+    return ret;
+  }
+
   @NonNull
   public ESuccess forEachItem (@NonNull final LocalDate aStartDateIncl,
                                @NonNull final LocalDate aEndDateIncl,
@@ -187,21 +272,7 @@ public class ItemManagerJdbc extends AbstractCollectorJdbcManager implements IIt
     final IResultSetRowCallback aRowCallback = aRow -> {
       if (aConsumerEx.isSet ())
         return;
-      final PeppolReportingItem aItem = PeppolReportingItem.builder ()
-                                                           .exchangeDateTimeInUTC (aRow.getAsLocalDateTime (0))
-                                                           .direction (aRow.getAsBoolean (1) ? EReportingDirection.SENDING
-                                                                                             : EReportingDirection.RECEIVING)
-                                                           .c2ID (aRow.getAsString (2))
-                                                           .c3ID (aRow.getAsString (3))
-                                                           .docTypeIDScheme (aRow.getAsString (4))
-                                                           .docTypeIDValue (aRow.getAsString (5))
-                                                           .processIDScheme (aRow.getAsString (6))
-                                                           .processIDValue (aRow.getAsString (7))
-                                                           .transportProtocol (aRow.getAsString (8))
-                                                           .c1CountryCode (aRow.getAsString (9))
-                                                           .c4CountryCode (aRow.getAsString (10))
-                                                           .endUserID (aRow.getAsString (11))
-                                                           .build ();
+      final PeppolReportingItem aItem = _toItem (aRow, 0);
       try
       {
         aConsumer.accept (aItem);
@@ -211,7 +282,9 @@ public class ItemManagerJdbc extends AbstractCollectorJdbcManager implements IIt
         aConsumerEx.set (ex);
       }
     };
-    final ESuccess ret = newExecutor ().queryAll ("SELECT exchangedt, sending, c2id, c3id, dtscheme, dtvalue, procscheme, procvalue, tp, c1cc, c4cc, enduserid FROM " +
+    final ESuccess ret = newExecutor ().queryAll ("SELECT " +
+                                                  ITEM_COLS +
+                                                  " FROM " +
                                                   m_sTableName +
                                                   " WHERE exchangedt >= ? AND exchangedt < ?",
                                                   new ConstantPreparedStatementDataProvider (DBValueHelper.toTimestamp (aStartDateIncl.atStartOfDay ()),

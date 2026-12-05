@@ -23,6 +23,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -79,5 +82,56 @@ public final class SourceManagerJdbcTest
     assertNotNull (aMgr.createSource ("ap-b", "AP cluster B", "hash-b"));
     assertEquals (2, aMgr.getAllSources ().size ());
     assertEquals ("ap-a", aMgr.getAllSources ().getFirstOrNull ().getSourceID ());
+  }
+
+  @Test
+  public void testUpdates () throws Exception
+  {
+    final MutableClock aClock = new MutableClock (OffsetDateTime.of (2026, 12, 1, 8, 0, 0, 0, ZoneOffset.UTC).toInstant ());
+    try (final TestDatabase aTestDB = new TestDatabase (aClock))
+    {
+      final ISourceManager aMgr = aTestDB.getDatabase ().getSourceMgr ();
+      assertNotNull (aMgr.createSource ("ap-u", "AP", "hash-u1"));
+
+      // Settings
+      assertTrue (aMgr.updateSource ("ap-u", "AP renamed", false).isChanged ());
+      assertEquals ("AP renamed", aMgr.getSourceOfID ("ap-u").getDisplayName ());
+      assertFalse (aMgr.getSourceOfID ("ap-u").isEnabled ());
+      assertTrue (aMgr.updateSource ("unknown", "x", true).isUnchanged ());
+
+      // Token: the old one is invalid at once
+      assertTrue (aMgr.rotateToken ("ap-u", "hash-u2").isChanged ());
+      assertNull (aMgr.getSourceOfTokenHash ("hash-u1"));
+      assertEquals ("ap-u", aMgr.getSourceOfTokenHash ("hash-u2").getSourceID ());
+      assertTrue (aMgr.rotateToken ("unknown", "hash-u3").isUnchanged ());
+
+      // Checklist: the first confirmation is kept
+      assertTrue (aMgr.confirmOwnReportingOff ("ap-u", "user1").isChanged ());
+      aClock.advance (Duration.ofHours (1));
+      assertTrue (aMgr.confirmOwnReportingOff ("ap-u", "user2").isUnchanged ());
+      CollectorSource aSource = aMgr.getSourceOfID ("ap-u");
+      assertTrue (aSource.isOwnReportingOffConfirmed ());
+      assertEquals ("user1", aSource.getOwnReportingOffBy ());
+      assertEquals (OffsetDateTime.of (2026, 12, 1, 8, 0, 0, 0, ZoneOffset.UTC), aSource.getOwnReportingOffDT ());
+
+      // Last submission: the exchange date time only moves forward
+      final OffsetDateTime aExchange1 = OffsetDateTime.of (2026, 11, 30, 10, 0, 0, 0, ZoneOffset.UTC);
+      assertTrue (aMgr.updateLastSubmission ("ap-u", aExchange1).isChanged ());
+      aSource = aMgr.getSourceOfID ("ap-u");
+      assertEquals (OffsetDateTime.of (2026, 12, 1, 9, 0, 0, 0, ZoneOffset.UTC), aSource.getLastSubmissionDT ());
+      assertEquals (aExchange1, aSource.getLastExchangeDT ());
+
+      aClock.advance (Duration.ofHours (1));
+      assertTrue (aMgr.updateLastSubmission ("ap-u", aExchange1.minusDays (3)).isChanged ());
+      aSource = aMgr.getSourceOfID ("ap-u");
+      assertEquals (OffsetDateTime.of (2026, 12, 1, 10, 0, 0, 0, ZoneOffset.UTC), aSource.getLastSubmissionDT ());
+      assertEquals (aExchange1, aSource.getLastExchangeDT ());
+
+      assertTrue (aMgr.updateLastSubmission ("ap-u", null).isChanged ());
+      assertEquals (aExchange1, aMgr.getSourceOfID ("ap-u").getLastExchangeDT ());
+      assertTrue (aMgr.updateLastSubmission ("ap-u", aExchange1.plusSeconds (1)).isChanged ());
+      assertEquals (aExchange1.plusSeconds (1), aMgr.getSourceOfID ("ap-u").getLastExchangeDT ());
+      assertTrue (aMgr.updateLastSubmission ("unknown", aExchange1).isUnchanged ());
+    }
   }
 }
