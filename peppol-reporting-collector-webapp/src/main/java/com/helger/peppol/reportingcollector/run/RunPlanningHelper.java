@@ -17,6 +17,7 @@
 package com.helger.peppol.reportingcollector.run;
 
 import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 
@@ -39,6 +40,11 @@ import com.helger.peppol.reportingsupport.EPeppolReportType;
 @Immutable
 public final class RunPlanningHelper
 {
+  /** The day of the following month by which the reports of a period must be sent (ADR 0011) */
+  public static final int DEADLINE_DAY_OF_MONTH = 15;
+  /** The day of the following month when OpenPeppol sends its reminder (ADR 0011) */
+  public static final int REMINDER_DAY_OF_MONTH = 11;
+
   private RunPlanningHelper ()
   {}
 
@@ -54,6 +60,46 @@ public final class RunPlanningHelper
     ValueEnforcer.notNull (aPeriod, "Period");
     ValueEnforcer.notNull (aClock, "Clock");
     return aPeriod.isBefore (YearMonth.now (aClock.withZone (ZoneOffset.UTC)));
+  }
+
+  /**
+   * @param aPeriod
+   *        The reporting period. May not be <code>null</code>.
+   * @return The end of the period: the start of the first day of the following month in UTC
+   *         (exclusive). Never <code>null</code>.
+   */
+  @NonNull
+  public static OffsetDateTime getPeriodEnd (@NonNull final YearMonth aPeriod)
+  {
+    ValueEnforcer.notNull (aPeriod, "Period");
+    return aPeriod.plusMonths (1).atDay (1).atStartOfDay ().atOffset (ZoneOffset.UTC);
+  }
+
+  /**
+   * @param aPeriod
+   *        The reporting period. May not be <code>null</code>.
+   * @return The start of day {@value #REMINDER_DAY_OF_MONTH} of the following month in UTC, when
+   *         OpenPeppol reminds the service providers whose reports are missing (ADR 0011). Never
+   *         <code>null</code>.
+   */
+  @NonNull
+  public static OffsetDateTime getReminderDT (@NonNull final YearMonth aPeriod)
+  {
+    ValueEnforcer.notNull (aPeriod, "Period");
+    return aPeriod.plusMonths (1).atDay (REMINDER_DAY_OF_MONTH).atStartOfDay ().atOffset (ZoneOffset.UTC);
+  }
+
+  /**
+   * @param aPeriod
+   *        The reporting period. May not be <code>null</code>.
+   * @return The end of the deadline: the start of the day after day {@value #DEADLINE_DAY_OF_MONTH}
+   *         of the following month in UTC (exclusive, ADR 0011). Never <code>null</code>.
+   */
+  @NonNull
+  public static OffsetDateTime getDeadlineEnd (@NonNull final YearMonth aPeriod)
+  {
+    ValueEnforcer.notNull (aPeriod, "Period");
+    return aPeriod.plusMonths (1).atDay (DEADLINE_DAY_OF_MONTH + 1).atStartOfDay ().atOffset (ZoneOffset.UTC);
   }
 
   /**

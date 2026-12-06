@@ -27,6 +27,8 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.util.EnumSet;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,6 +63,7 @@ public final class RunWorkerTest
   private MutableClock m_aClock;
   private TestDatabase m_aTestDB;
   private IRunManager m_aRunMgr;
+  private ScheduledExecutorService m_aHeartbeatExecutor;
 
   @BeforeEach
   public void beforeEach ()
@@ -68,6 +71,7 @@ public final class RunWorkerTest
     m_aClock = new MutableClock (NOW);
     m_aTestDB = new TestDatabase (m_aClock);
     m_aRunMgr = m_aTestDB.getDatabase ().getRunMgr ();
+    m_aHeartbeatExecutor = Executors.newSingleThreadScheduledExecutor ();
     assertTrue (m_aRunMgr.createRunIfAbsent (PERIOD,
                                              EPeppolReportType.TSR_V10,
                                              1,
@@ -78,6 +82,7 @@ public final class RunWorkerTest
   @AfterEach
   public void afterEach () throws Exception
   {
+    m_aHeartbeatExecutor.shutdownNow ();
     m_aTestDB.close ();
   }
 
@@ -88,7 +93,18 @@ public final class RunWorkerTest
 
   private RunWorker _worker (final IReportCreator aCreator, final IReportHandOver aHandOver)
   {
-    return new RunWorker (m_aRunMgr, aCreator, aHandOver, INSTANCE, LEASE, STATUS_INTERVAL, STATUS_MAX_AGE);
+    return new RunWorker (m_aRunMgr,
+                          m_aTestDB.getDatabase ().getSourceMgr (),
+                          aCreator,
+                          aHandOver,
+                          m_aHeartbeatExecutor,
+                          m_aClock,
+                          RunWorkerSettings.builder ()
+                                           .instanceID (INSTANCE)
+                                           .lease (LEASE)
+                                           .statusInterval (STATUS_INTERVAL)
+                                           .statusMaxAge (STATUS_MAX_AGE)
+                                           .build ());
   }
 
   private RunWorker _worker (final IReportCreator aCreator)

@@ -42,6 +42,7 @@ public final class CollectorRun implements IHasID <String>
   public static final int MAX_LEN_CREATED_BY = 64;
   public static final int MAX_LEN_SBDH_INSTANCE_ID = 64;
   public static final int MAX_LEN_RELEASE_CONFIRMED_BY = 64;
+  public static final int MAX_LEN_COMPLETENESS_OVERRIDE_BY = 64;
   /** The creator of the runs created by the monthly schedule */
   public static final String CREATED_BY_SCHEDULER = "scheduler";
 
@@ -70,6 +71,8 @@ public final class CollectorRun implements IHasID <String>
   private final OffsetDateTime m_aSubmittedDT;
   private final OffsetDateTime m_aCompletedDT;
   private final String m_sCreatedBy;
+  private final String m_sCompletenessWarning;
+  private final String m_sCompletenessOverrideBy;
 
   CollectorRun (@NonNull final Builder aBuilder)
   {
@@ -103,6 +106,8 @@ public final class CollectorRun implements IHasID <String>
     m_aSubmittedDT = aBuilder.m_aSubmittedDT;
     m_aCompletedDT = aBuilder.m_aCompletedDT;
     m_sCreatedBy = aBuilder.m_sCreatedBy;
+    m_sCompletenessWarning = aBuilder.m_sCompletenessWarning;
+    m_sCompletenessOverrideBy = aBuilder.m_sCompletenessOverrideBy;
   }
 
   /**
@@ -338,6 +343,26 @@ public final class CollectorRun implements IHasID <String>
     return m_sCreatedBy;
   }
 
+  /**
+   * @return The finding of the completeness check before the build (ADR 0011): the silent sources,
+   *         or why the build is blocked. May be <code>null</code>.
+   */
+  @Nullable
+  public String getCompletenessWarning ()
+  {
+    return m_sCompletenessWarning;
+  }
+
+  /**
+   * @return The operator who let the run be built although the completeness check blocks it. May
+   *         be <code>null</code>.
+   */
+  @Nullable
+  public String getCompletenessOverrideBy ()
+  {
+    return m_sCompletenessOverrideBy;
+  }
+
   @Override
   public String toString ()
   {
@@ -366,6 +391,8 @@ public final class CollectorRun implements IHasID <String>
                                        .append ("SubmittedDT", m_aSubmittedDT)
                                        .append ("CompletedDT", m_aCompletedDT)
                                        .append ("CreatedBy", m_sCreatedBy)
+                                       .append ("CompletenessWarning", m_sCompletenessWarning)
+                                       .append ("CompletenessOverrideBy", m_sCompletenessOverrideBy)
                                        .getToString ();
   }
 
@@ -410,6 +437,8 @@ public final class CollectorRun implements IHasID <String>
     private OffsetDateTime m_aSubmittedDT;
     private OffsetDateTime m_aCompletedDT;
     private String m_sCreatedBy;
+    private String m_sCompletenessWarning;
+    private String m_sCompletenessOverrideBy;
 
     Builder ()
     {}
@@ -586,6 +615,20 @@ public final class CollectorRun implements IHasID <String>
     public Builder createdBy (@Nullable final String sCreatedBy)
     {
       m_sCreatedBy = sCreatedBy;
+      return this;
+    }
+
+    @NonNull
+    public Builder completenessWarning (@Nullable final String sCompletenessWarning)
+    {
+      m_sCompletenessWarning = sCompletenessWarning;
+      return this;
+    }
+
+    @NonNull
+    public Builder completenessOverrideBy (@Nullable final String sCompletenessOverrideBy)
+    {
+      m_sCompletenessOverrideBy = sCompletenessOverrideBy;
       return this;
     }
 

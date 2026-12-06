@@ -16,11 +16,16 @@
  */
 package com.helger.peppol.reportingcollector.config;
 
+import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalTime;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.DisposableBean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.SchedulingConfigurer;
@@ -28,37 +33,83 @@ import org.springframework.scheduling.config.FixedDelayTask;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 
 import com.helger.peppol.reportingcollector.db.CollectorDBManager;
+import com.helger.peppol.reportingcollector.run.MonthlyRunTrigger;
 import com.helger.peppol.reportingcollector.run.ReportCreator;
 import com.helger.peppol.reportingcollector.run.ReportHandOver;
 import com.helger.peppol.reportingcollector.run.RunWorker;
+import com.helger.peppol.reportingcollector.run.RunWorkerSettings;
 import com.helger.peppol.reportingcollector.sending.CollectorSendingManager;
 import com.helger.scope.mgr.ScopeManager;
 
 /**
- * Schedules the worker loop that processes the runs (ADR 0010), as phoss AP schedules its jobs.
- * Every instance runs it; the leases make sure that each run is processed by one instance at a
+ * Schedules the monthly trigger and the worker loop that processes the runs (ADR 0010, ADR 0011), as
+ * phoss AP schedules its jobs. Every instance runs them; the unique key of the runs makes the
+ * trigger idempotent, and the leases make sure that each run is processed by one instance at a
  * time.
  *
  * @author Philip Helger
  */
 @Configuration
 @EnableScheduling
-public class SchedulerConfig implements SchedulingConfigurer
+public class SchedulerConfig implements SchedulingConfigurer, DisposableBean
 {
   private static final Logger LOGGER = LoggerFactory.getLogger (SchedulerConfig.class);
 
-  private static void _runWorkerPass ()
+  // Extends the leases while a step runs; daemon threads, so that it never blocks the shutdown
+  private final ScheduledExecutorService m_aHeartbeatExecutor = Executors.newSingleThreadScheduledExecutor (r -> {
+    final Thread ret = new Thread (r, "collector-lease-heartbeat");
+    ret.setDaemon (true);
+    return ret;
+  });
+
+  private static boolean _isApplicationInitialised (@NonNull final String sWhat)
   {
     // The database is set up together with the ph-oton global scope
-    if (!ScopeManager.isGlobalScopePresent ())
-    {
-      LOGGER.info ("The application is not initialised (yet) - skipping the worker pass");
+    if (ScopeManager.isGlobalScopePresent ())
+      return true;
+    LOGGER.info ("The application is not initialised (yet) - skipping " + sWhat);
+    return false;
+  }
+
+  private static void _runMonthlyTrigger ()
+  {
+    if (!_isApplicationInitialised ("the monthly trigger"))
       return;
-    }
 
     try
     {
+      new MonthlyRunTrigger (CollectorDBManager.getRunMgr (),
+                             Clock.systemUTC (),
+                             CollectorConfig.getScheduleDayOfMonth (),
+                             CollectorConfig.getScheduleHour (),
+                             CollectorConfig.getScheduleMinute (),
+                             CollectorConfig.getScheduleTimeZone (),
+                             CollectorConfig.isScheduleHold ()).createDueRuns ();
+    }
+    catch (final RuntimeException ex)
+    {
+      // Keep the trigger alive
+      LOGGER.error ("The monthly trigger failed", ex);
+    }
+  }
+
+  private void _runWorkerPass ()
+  {
+    if (!_isApplicationInitialised ("the worker pass"))
+      return;
+
+    try
+    {
+      final RunWorkerSettings aSettings = RunWorkerSettings.builder ()
+                                                           .instanceID (CollectorConfig.getInstanceID ())
+                                                           .lease (CollectorConfig.getWorkerLease ())
+                                                           .statusInterval (CollectorConfig.getSendingStatusInterval ())
+                                                           .statusMaxAge (CollectorConfig.getSendingStatusMaxAge ())
+                                                           .completenessMaxSilence (CollectorConfig.getCompletenessMaxSilence ())
+                                                           .completenessBlock (CollectorConfig.isCompletenessBlock ())
+                                                           .build ();
       final RunWorker aWorker = new RunWorker (CollectorDBManager.getRunMgr (),
+                                               CollectorDBManager.getSourceMgr (),
                                                new ReportCreator (CollectorDBManager.getItemMgr (),
                                                                   CollectorDBManager.getReportStorage (),
                                                                   CollectorConfig.getSeatID ()),
@@ -67,10 +118,9 @@ public class SchedulerConfig implements SchedulingConfigurer
                                                                    CollectorSendingManager.getProfileID (),
                                                                    CollectorSendingManager.getProfile (),
                                                                    CollectorSendingManager.getParties ()),
-                                               CollectorConfig.getInstanceID (),
-                                               CollectorConfig.getWorkerLease (),
-                                               CollectorConfig.getSendingStatusInterval (),
-                                               CollectorConfig.getSendingStatusMaxAge ());
+                                               m_aHeartbeatExecutor,
+                                               Clock.systemUTC (),
+                                               aSettings);
       final int nProcessed = aWorker.processAllDueRuns ();
       if (nProcessed > 0)
         LOGGER.info ("The worker processed " + nProcessed + " runs");
@@ -84,20 +134,42 @@ public class SchedulerConfig implements SchedulingConfigurer
 
   public void configureTasks (@NonNull final ScheduledTaskRegistrar aTaskRegistrar)
   {
+    final Duration aInterval = CollectorConfig.getWorkerInterval ();
+    if (CollectorConfig.isScheduleEnabled ())
+    {
+      LOGGER.info ("Creating the runs of the previous month from day " +
+                   CollectorConfig.getScheduleDayOfMonth () +
+                   " " +
+                   LocalTime.of (CollectorConfig.getScheduleHour (), CollectorConfig.getScheduleMinute ()) +
+                   " (" +
+                   CollectorConfig.getScheduleTimeZone ().getId () +
+                   ") on, checked every " +
+                   aInterval +
+                   (CollectorConfig.isScheduleHold () ? "; the runs are held after the creation" : ""));
+      aTaskRegistrar.addFixedDelayTask (new FixedDelayTask (SchedulerConfig::_runMonthlyTrigger, aInterval, aInterval));
+    }
+    else
+      LOGGER.info ("The monthly trigger is disabled per configuration - the runs are only created by operators");
+
     if (CollectorConfig.isWorkerEnabled ())
     {
-      final Duration aInterval = CollectorConfig.getWorkerInterval ();
       LOGGER.info ("Scheduling the worker loop every " +
                    aInterval +
                    " with a lease of " +
                    CollectorConfig.getWorkerLease () +
                    " as instance '" +
                    CollectorConfig.getInstanceID () +
-                   "'");
+                   "'" +
+                   (CollectorConfig.isCompletenessBlock () ? "; the build waits for silent sources" : ""));
       // The first pass after one interval, when the application is up
-      aTaskRegistrar.addFixedDelayTask (new FixedDelayTask (SchedulerConfig::_runWorkerPass, aInterval, aInterval));
+      aTaskRegistrar.addFixedDelayTask (new FixedDelayTask (this::_runWorkerPass, aInterval, aInterval));
     }
     else
       LOGGER.info ("The worker loop is disabled per configuration - this instance does not process runs");
+  }
+
+  public void destroy ()
+  {
+    m_aHeartbeatExecutor.shutdownNow ();
   }
 }

@@ -26,6 +26,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.util.EnumSet;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -68,6 +70,7 @@ public final class RunWorkerHandOverTest
   private MutableClock m_aClock;
   private TestDatabase m_aTestDB;
   private IRunManager m_aRunMgr;
+  private ScheduledExecutorService m_aHeartbeatExecutor;
 
   @BeforeEach
   public void beforeEach ()
@@ -75,17 +78,30 @@ public final class RunWorkerHandOverTest
     m_aClock = new MutableClock (NOW);
     m_aTestDB = new TestDatabase (m_aClock);
     m_aRunMgr = m_aTestDB.getDatabase ().getRunMgr ();
+    m_aHeartbeatExecutor = Executors.newSingleThreadScheduledExecutor ();
   }
 
   @AfterEach
   public void afterEach () throws Exception
   {
+    m_aHeartbeatExecutor.shutdownNow ();
     m_aTestDB.close ();
   }
 
   private RunWorker _worker (final IReportHandOver aHandOver)
   {
-    return new RunWorker (m_aRunMgr, VALID_CREATOR, aHandOver, INSTANCE, LEASE, STATUS_INTERVAL, STATUS_MAX_AGE);
+    return new RunWorker (m_aRunMgr,
+                          m_aTestDB.getDatabase ().getSourceMgr (),
+                          VALID_CREATOR,
+                          aHandOver,
+                          m_aHeartbeatExecutor,
+                          m_aClock,
+                          RunWorkerSettings.builder ()
+                                           .instanceID (INSTANCE)
+                                           .lease (LEASE)
+                                           .statusInterval (STATUS_INTERVAL)
+                                           .statusMaxAge (STATUS_MAX_AGE)
+                                           .build ());
   }
 
   private CollectorRun _getRun (final int nGeneration)

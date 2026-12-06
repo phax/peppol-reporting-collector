@@ -61,6 +61,8 @@ public abstract class AbstractWebAppTest
       System.setProperty ("peppol.collector.sending.phoss-ap.token", "test-token");
       // The tests process the runs themselves
       System.setProperty ("peppol.collector.worker.enabled", "false");
+      // The tests create the runs themselves
+      System.setProperty ("peppol.collector.schedule.enabled", "false");
     }
     catch (final IOException ex)
     {

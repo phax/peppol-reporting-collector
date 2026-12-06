@@ -44,10 +44,12 @@ import com.helger.html.hc.html.tabular.HCTable;
 import com.helger.html.hc.html.textlevel.HCA;
 import com.helger.html.hc.impl.HCNodeList;
 import com.helger.peppol.reportingcollector.config.CApp;
+import com.helger.peppol.reportingcollector.config.CollectorConfig;
 import com.helger.peppol.reportingcollector.db.CollectorDBManager;
 import com.helger.peppol.reportingcollector.db.IRunManager;
 import com.helger.peppol.reportingcollector.domain.CollectorRun;
 import com.helger.peppol.reportingcollector.domain.ERunState;
+import com.helger.peppol.reportingcollector.run.CompletenessHelper;
 import com.helger.peppol.reportingcollector.run.RunPlanningHelper;
 import com.helger.peppol.reportingcollector.sending.CollectorSendingManager;
 import com.helger.peppol.reportingsupport.EPeppolReportType;
@@ -89,6 +91,7 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
   private static final String FIELD_EUSR = "eusr";
   private static final String FIELD_HOLD = "hold";
   private static final String ACTION_HAND_OVER_ANYWAY = "hand-over-anyway";
+  private static final String ACTION_BUILD_ANYWAY = "build-anyway";
   private static final int MAX_RUNS_SHOWN = 500;
   private static final DateTimeFormatter DTF = DateTimeFormatter.ofPattern ("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.ROOT);
 
@@ -130,6 +133,48 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
                             aWPEC.postRedirectGetInternal (success ("The run " +
                                                                     _getRunName (aSelectedObject) +
                                                                     " was released. The worker hands it over."));
+                          }
+                          else
+                            aWPEC.postRedirectGetInternal (error ("The run " +
+                                                                  _getRunName (aSelectedObject) +
+                                                                  " could not be released - its state changed meanwhile."));
+                        }
+                      });
+    addCustomHandler (ACTION_BUILD_ANYWAY,
+                      new AbstractBootstrapWebPageActionHandlerWithQuery <CollectorRun, WebPageExecutionContext> (true,
+                                                                                                                  ACTION_BUILD_ANYWAY,
+                                                                                                                  "build-anyway-form")
+                      {
+                        @Override
+                        protected void showQuery (@NonNull final WebPageExecutionContext aWPEC,
+                                                  @NonNull final BootstrapForm aForm,
+                                                  @Nullable final CollectorRun aSelectedObject)
+                        {
+                          aForm.addChild (question ("Build the report of the run " +
+                                                    _getRunName (aSelectedObject) +
+                                                    " now, although " +
+                                                    _getBuildBlockReason (aSelectedObject) +
+                                                    "? Items that arrive later are not part of it; they are shown as late items."));
+                        }
+
+                        @Override
+                        protected void performAction (@NonNull final WebPageExecutionContext aWPEC,
+                                                      @Nullable final CollectorRun aSelectedObject)
+                        {
+                          final String sUserID = aWPEC.getLoggedInUserID ();
+                          if (StringHelper.isNotEmpty (sUserID) &&
+                              CollectorDBManager.getRunMgr ()
+                                                .setCompletenessOverride (aSelectedObject.getRunID (), sUserID)
+                                                .isChanged ())
+                          {
+                            LOGGER.info ("User '" +
+                                         sUserID +
+                                         "' released the run " +
+                                         aSelectedObject.getRunID () +
+                                         " for the build although the completeness check blocks it");
+                            aWPEC.postRedirectGetInternal (success ("The run " +
+                                                                    _getRunName (aSelectedObject) +
+                                                                    " was released. The worker builds the report."));
                           }
                           else
                             aWPEC.postRedirectGetInternal (error ("The run " +
@@ -181,6 +226,21 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
                                                     CollectorSendingManager.getProfile ().isStatusQuerySupported ());
   }
 
+  /**
+   * @return Why the build of a run in state PLANNED waits for the sources (ADR 0011), or
+   *         <code>null</code> if it does not wait.
+   */
+  @Nullable
+  private static String _getBuildBlockReason (@NonNull final CollectorRun aRun)
+  {
+    if (aRun.getState () != ERunState.PLANNED || !CollectorConfig.isCompletenessBlock ())
+      return null;
+    return CompletenessHelper.getBuildBlockReason (aRun,
+                                                   CollectorDBManager.getSourceMgr ().getAllSources (),
+                                                   true,
+                                                   OffsetDateTime.now (ZoneOffset.UTC));
+  }
+
   @NonNull
   private static String _getDeliveryStatus (@NonNull final CollectorRun aRun)
   {
@@ -222,6 +282,10 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
       return aSelectedObject != null &&
              SecurityHelper.hasCurrentUserRole (CApp.ROLE_ADMIN_ID) &&
              _getWaitReason (aSelectedObject) != null;
+    if (eFormAction == EWebPageFormAction.CUSTOM && aWPEC.hasAction (ACTION_BUILD_ANYWAY))
+      return aSelectedObject != null &&
+             SecurityHelper.hasCurrentUserRole (CApp.ROLE_ADMIN_ID) &&
+             _getBuildBlockReason (aSelectedObject) != null;
     return false;
   }
 
@@ -235,6 +299,10 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
                                                .setOnClick (_createActionURL (aWPEC,
                                                                               aSelectedObject,
                                                                               ACTION_HAND_OVER_ANYWAY))
+                                               .setIcon (EDefaultIcon.YES));
+    if (SecurityHelper.hasCurrentUserRole (CApp.ROLE_ADMIN_ID) && _getBuildBlockReason (aSelectedObject) != null)
+      aToolbar.addChild (new BootstrapButton ().addChild ("Build anyway")
+                                               .setOnClick (_createActionURL (aWPEC, aSelectedObject, ACTION_BUILD_ANYWAY))
                                                .setIcon (EDefaultIcon.YES));
   }
 
@@ -267,6 +335,21 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Report ID")
                                                  .setCtrl (StringHelper.getNotEmpty (aSelectedObject.getReportID (),
                                                                                      "-")));
+    final String sBlockReason = _getBuildBlockReason (aSelectedObject);
+    if (sBlockReason != null)
+    {
+      final String sText = "The build waits: " + sBlockReason;
+      aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Waiting")
+                                                   .setCtrl (CompletenessHelper.isBlockAnError (aSelectedObject,
+                                                                                                OffsetDateTime.now (ZoneOffset.UTC)) ? error (sText)
+                                                                                                                                     : warn (sText)));
+    }
+    if (aSelectedObject.getCompletenessOverrideBy () != null)
+      aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Build released by")
+                                                   .setCtrl (aSelectedObject.getCompletenessOverrideBy ()));
+    if (StringHelper.isNotEmpty (aSelectedObject.getCompletenessWarning ()))
+      aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Completeness check")
+                                                   .setCtrl (new HCPre ().addChild (aSelectedObject.getCompletenessWarning ())));
     final String sWaitReason = _getWaitReason (aSelectedObject);
     if (sWaitReason != null)
       aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Waiting")

@@ -18,7 +18,10 @@ package com.helger.peppol.reportingcollector.config;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.time.DateTimeException;
 import java.time.Duration;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -31,6 +34,7 @@ import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.debug.GlobalDebug;
 import com.helger.base.string.StringHelper;
 import com.helger.base.string.StringHex;
+import com.helger.base.string.StringParser;
 import com.helger.config.ConfigFactory;
 import com.helger.config.IConfig;
 import com.helger.peppol.reporting.api.CPeppolReporting;
@@ -67,6 +71,12 @@ public final class CollectorConfig
   public static final String SENDING_PROFILE_KEY_PREFIX = "peppol.collector.sending.";
   public static final Duration DEFAULT_SENDING_STATUS_INTERVAL = Duration.ofMinutes (15);
   public static final Duration DEFAULT_SENDING_STATUS_MAX_AGE = Duration.ofDays (30);
+  public static final boolean DEFAULT_SCHEDULE_ENABLED = true;
+  public static final int DEFAULT_SCHEDULE_DAY_OF_MONTH = 3;
+  public static final int DEFAULT_SCHEDULE_HOUR = 6;
+  public static final int DEFAULT_SCHEDULE_MINUTE = 7;
+  public static final ZoneId DEFAULT_SCHEDULE_TIME_ZONE = ZoneOffset.UTC;
+  public static final Duration DEFAULT_COMPLETENESS_MAX_SILENCE = Duration.ofDays (7);
 
   private CollectorConfig ()
   {}
@@ -322,6 +332,119 @@ public final class CollectorConfig
   public static Duration getSendingStatusMaxAge ()
   {
     return _getPositiveDuration ("peppol.collector.sending.status-max-age", DEFAULT_SENDING_STATUS_MAX_AGE);
+  }
+
+  private static int _getIntInRange (@NonNull final String sKey, final int nMin, final int nMax, final int nDefault)
+  {
+    final String sValue = StringHelper.trim (getConfig ().getAsString (sKey));
+    if (StringHelper.isNotEmpty (sValue))
+    {
+      final int ret = StringParser.parseInt (sValue, Integer.MIN_VALUE);
+      if (ret >= nMin && ret <= nMax)
+        return ret;
+      LOGGER.warn ("The configuration property '" +
+                   sKey +
+                   "' has the invalid value '" +
+                   sValue +
+                   "' (allowed: " +
+                   nMin +
+                   " to " +
+                   nMax +
+                   ") - using the default " +
+                   nDefault);
+    }
+    return nDefault;
+  }
+
+  /**
+   * @return <code>true</code> if the runs of the previous month are created automatically (ADR
+   *         0011). Defaults to {@value #DEFAULT_SCHEDULE_ENABLED}.
+   */
+  public static boolean isScheduleEnabled ()
+  {
+    return getConfig ().getAsBoolean ("peppol.collector.schedule.enabled", DEFAULT_SCHEDULE_ENABLED);
+  }
+
+  /**
+   * @return The day of the month on which the runs of the previous month are created, 1 to 15.
+   *         Defaults to {@value #DEFAULT_SCHEDULE_DAY_OF_MONTH}.
+   */
+  public static int getScheduleDayOfMonth ()
+  {
+    return _getIntInRange ("peppol.collector.schedule.day-of-month", 1, 15, DEFAULT_SCHEDULE_DAY_OF_MONTH);
+  }
+
+  /**
+   * @return The hour of the day on which the runs are created, 0 to 23. Defaults to
+   *         {@value #DEFAULT_SCHEDULE_HOUR}.
+   */
+  public static int getScheduleHour ()
+  {
+    return _getIntInRange ("peppol.collector.schedule.hour", 0, 23, DEFAULT_SCHEDULE_HOUR);
+  }
+
+  /**
+   * @return The minute of the hour on which the runs are created, 0 to 59. Defaults to
+   *         {@value #DEFAULT_SCHEDULE_MINUTE}.
+   */
+  public static int getScheduleMinute ()
+  {
+    return _getIntInRange ("peppol.collector.schedule.minute", 0, 59, DEFAULT_SCHEDULE_MINUTE);
+  }
+
+  /**
+   * @return The time zone of the schedule. Defaults to UTC. Never <code>null</code>.
+   */
+  @NonNull
+  public static ZoneId getScheduleTimeZone ()
+  {
+    final String sKey = "peppol.collector.schedule.time-zone";
+    final String sValue = StringHelper.trim (getConfig ().getAsString (sKey));
+    if (StringHelper.isNotEmpty (sValue))
+    {
+      try
+      {
+        return ZoneId.of (sValue);
+      }
+      catch (final DateTimeException ex)
+      {
+        LOGGER.warn ("The configuration property '" +
+                     sKey +
+                     "' has the invalid value '" +
+                     sValue +
+                     "' - using the default " +
+                     DEFAULT_SCHEDULE_TIME_ZONE.getId ());
+      }
+    }
+    return DEFAULT_SCHEDULE_TIME_ZONE;
+  }
+
+  /**
+   * @return <code>true</code> if the runs created by the schedule stop at CREATED until an operator
+   *         releases them. Defaults to <code>false</code>.
+   */
+  public static boolean isScheduleHold ()
+  {
+    return getConfig ().getAsBoolean ("peppol.collector.schedule.hold", false);
+  }
+
+  /**
+   * @return The time after which an enabled source without submission is reported as silent before
+   *         a report is built. Defaults to 7 days.
+   */
+  @NonNull
+  public static Duration getCompletenessMaxSilence ()
+  {
+    return _getPositiveDuration ("peppol.collector.completeness.max-silence", DEFAULT_COMPLETENESS_MAX_SILENCE);
+  }
+
+  /**
+   * @return <code>true</code> if a report is only built when every enabled source submitted after
+   *         the end of the period, or an operator overrides it. Defaults to <code>false</code>.
+   */
+  public static boolean isCompletenessBlock ()
+  {
+    return getConfig ().getAsBoolean ("peppol.collector.completeness.block", false);
   }
 
   private static final class DefaultInstanceIDHolder

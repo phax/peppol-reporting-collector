@@ -322,4 +322,35 @@ public interface IRunManager
    */
   @NonNull
   EChange setReleaseConfirmed (long nID, @NonNull @Nonempty String sConfirmedBy);
+
+  /**
+   * Record the finding of the completeness check of a run in state {@link ERunState#PLANNED} (ADR
+   * 0011). The lease is kept.
+   *
+   * @param nID
+   *        The run ID.
+   * @param sLeaseOwner
+   *        The lease owner. May neither be <code>null</code> nor empty.
+   * @param sWarning
+   *        The silent sources, or why the build is blocked. <code>null</code> if all sources were
+   *        seen.
+   * @return {@link EChange#CHANGED} if the run was updated, {@link EChange#UNCHANGED} if the caller
+   *         does not hold the lease any more.
+   */
+  @NonNull
+  EChange setCompletenessWarning (long nID, @NonNull @Nonempty String sLeaseOwner, @Nullable String sWarning);
+
+  /**
+   * An operator lets a run in state {@link ERunState#PLANNED} be built although the completeness
+   * check blocks it ("build anyway", ADR 0011).
+   *
+   * @param nID
+   *        The run ID.
+   * @param sOverrideBy
+   *        The ID of the UI user. May neither be <code>null</code> nor empty.
+   * @return {@link EChange#CHANGED} if the run was updated, {@link EChange#UNCHANGED} if the run is
+   *         not in state PLANNED or was overridden already.
+   */
+  @NonNull
+  EChange setCompletenessOverride (long nID, @NonNull @Nonempty String sOverrideBy);
 }

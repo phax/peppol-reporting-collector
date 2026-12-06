@@ -55,7 +55,8 @@ public class RunManagerJdbc extends AbstractCollectorJdbcManager implements IRun
   private static final int CLAIM_CANDIDATES = 10;
   private static final String COLS = "id, period_year, period_month, report_type, generation, state, sending_profile, hold, item_count, items_until_dt," +
                                      " report_id, sending_report_id, delivery_status, delivery_status_raw, delivery_status_dt, release_confirmed_by, sbdh_instance_id," +
-                                     " lease_owner, lease_until, attempt_count, next_attempt_dt, last_error, created_dt, submitted_dt, completed_dt, created_by";
+                                     " lease_owner, lease_until, attempt_count, next_attempt_dt, last_error, created_dt, submitted_dt, completed_dt, created_by," +
+                                     " completeness_warning, completeness_override_by";
 
   private final String m_sTableName;
   private final String m_sCreateSQL;
@@ -111,6 +112,8 @@ public class RunManagerJdbc extends AbstractCollectorJdbcManager implements IRun
                        .submittedDT (fromDB (aRow.getAsLocalDateTime (23)))
                        .completedDT (fromDB (aRow.getAsLocalDateTime (24)))
                        .createdBy (aRow.getAsString (25))
+                       .completenessWarning (aRow.getAsString (26))
+                       .completenessOverrideBy (aRow.getAsString (27))
                        .build ();
   }
 
@@ -490,6 +493,41 @@ public class RunManagerJdbc extends AbstractCollectorJdbcManager implements IRun
                                                                  new ConstantPreparedStatementDataProvider (sConfirmedBy,
                                                                                                             Long.valueOf (nID),
                                                                                                             ERunState.CREATED.getID ()));
+    return EChange.valueOf (nUpdated == 1);
+  }
+
+  @NonNull
+  public EChange setCompletenessWarning (final long nID,
+                                         @NonNull @Nonempty final String sLeaseOwner,
+                                         @Nullable final String sWarning)
+  {
+    ValueEnforcer.notEmpty (sLeaseOwner, "LeaseOwner");
+
+    final long nUpdated = newExecutor ().insertOrUpdateOrDelete ("UPDATE " +
+                                                                 m_sTableName +
+                                                                 " SET completeness_warning=? WHERE id=? AND lease_owner=? AND state=?",
+                                                                 new ConstantPreparedStatementDataProvider (sWarning,
+                                                                                                            Long.valueOf (nID),
+                                                                                                            sLeaseOwner,
+                                                                                                            ERunState.PLANNED.getID ()));
+    return EChange.valueOf (nUpdated == 1);
+  }
+
+  @NonNull
+  public EChange setCompletenessOverride (final long nID, @NonNull @Nonempty final String sOverrideBy)
+  {
+    ValueEnforcer.notEmpty (sOverrideBy, "OverrideBy");
+    ValueEnforcer.isTrue (sOverrideBy.length () <= CollectorRun.MAX_LEN_COMPLETENESS_OVERRIDE_BY,
+                          () -> "OverrideBy is longer than " + CollectorRun.MAX_LEN_COMPLETENESS_OVERRIDE_BY + " characters");
+
+    // The next pass of the worker builds the report; the lease is not needed
+    final long nUpdated = newExecutor ().insertOrUpdateOrDelete ("UPDATE " +
+                                                                 m_sTableName +
+                                                                 " SET completeness_override_by=?, next_attempt_dt=NULL" +
+                                                                 " WHERE id=? AND state=? AND completeness_override_by IS NULL",
+                                                                 new ConstantPreparedStatementDataProvider (sOverrideBy,
+                                                                                                            Long.valueOf (nID),
+                                                                                                            ERunState.PLANNED.getID ()));
     return EChange.valueOf (nUpdated == 1);
   }
 }
