@@ -530,4 +530,39 @@ public class RunManagerJdbc extends AbstractCollectorJdbcManager implements IRun
                                                                                                             ERunState.PLANNED.getID ()));
     return EChange.valueOf (nUpdated == 1);
   }
+
+  @NonNull
+  public EChange setHold (final long nID, final boolean bHold)
+  {
+    // Only the hold flag changes; a run held by the worker at the moment keeps its lease
+    final long nUpdated = newExecutor ().insertOrUpdateOrDelete ("UPDATE " +
+                                                                 m_sTableName +
+                                                                 " SET hold=? WHERE id=? AND state IN (?, ?) AND hold<>?",
+                                                                 new ConstantPreparedStatementDataProvider (Boolean.valueOf (bHold),
+                                                                                                            Long.valueOf (nID),
+                                                                                                            ERunState.PLANNED.getID (),
+                                                                                                            ERunState.CREATED.getID (),
+                                                                                                            Boolean.valueOf (bHold)));
+    return EChange.valueOf (nUpdated == 1);
+  }
+
+  @NonNull
+  public EChange setFailed (final long nID, @NonNull @Nonempty final String sLeaseOwner, @NonNull @Nonempty final String sError)
+  {
+    ValueEnforcer.notEmpty (sLeaseOwner, "LeaseOwner");
+    ValueEnforcer.notEmpty (sError, "Error");
+
+    final OffsetDateTime aNow = now ();
+    final long nUpdated = newExecutor ().insertOrUpdateOrDelete ("UPDATE " +
+                                                                 m_sTableName +
+                                                                 " SET state=?, last_error=?, next_attempt_dt=NULL, completed_dt=?, lease_owner=NULL, lease_until=NULL" +
+                                                                 " WHERE id=? AND lease_owner=? AND state=?",
+                                                                 new ConstantPreparedStatementDataProvider (ERunState.FAILED.getID (),
+                                                                                                            sError,
+                                                                                                            toDB (aNow),
+                                                                                                            Long.valueOf (nID),
+                                                                                                            sLeaseOwner,
+                                                                                                            ERunState.CREATED.getID ()));
+    return EChange.valueOf (nUpdated == 1);
+  }
 }

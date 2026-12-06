@@ -20,7 +20,6 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
 
@@ -38,13 +37,14 @@ import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.html.hc.html.forms.HCCheckBox;
 import com.helger.html.hc.html.forms.HCEdit;
+import com.helger.html.hc.IHCNode;
 import com.helger.html.hc.html.grouping.HCPre;
 import com.helger.html.hc.html.tabular.HCRow;
 import com.helger.html.hc.html.tabular.HCTable;
 import com.helger.html.hc.html.textlevel.HCA;
 import com.helger.html.hc.impl.HCNodeList;
+import com.helger.html.hc.impl.HCTextNode;
 import com.helger.peppol.reportingcollector.config.CApp;
-import com.helger.peppol.reportingcollector.config.CollectorConfig;
 import com.helger.peppol.reportingcollector.db.CollectorDBManager;
 import com.helger.peppol.reportingcollector.db.IRunManager;
 import com.helger.peppol.reportingcollector.domain.CollectorRun;
@@ -53,6 +53,8 @@ import com.helger.peppol.reportingcollector.run.CompletenessHelper;
 import com.helger.peppol.reportingcollector.run.RunPlanningHelper;
 import com.helger.peppol.reportingcollector.sending.CollectorSendingManager;
 import com.helger.peppol.reportingsupport.EPeppolReportType;
+import com.helger.peppol.reportingsupport.domain.PeppolReportData;
+import com.helger.peppol.reportingsupport.domain.PeppolReportSendingReportData;
 import com.helger.photon.bootstrap5.button.BootstrapButton;
 import com.helger.photon.bootstrap5.buttongroup.BootstrapButtonToolbar;
 import com.helger.photon.bootstrap5.form.BootstrapForm;
@@ -92,8 +94,11 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
   private static final String FIELD_HOLD = "hold";
   private static final String ACTION_HAND_OVER_ANYWAY = "hand-over-anyway";
   private static final String ACTION_BUILD_ANYWAY = "build-anyway";
+  private static final String ACTION_HOLD = "hold";
+  private static final String ACTION_RELEASE = "release";
+  /** The longest report or sending report shown on the page, in characters */
+  private static final int MAX_DISPLAY_LENGTH = 1_000_000;
   private static final int MAX_RUNS_SHOWN = 500;
-  private static final DateTimeFormatter DTF = DateTimeFormatter.ofPattern ("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.ROOT);
 
   public PageSecureRuns (@NonNull @Nonempty final String sID)
   {
@@ -109,9 +114,9 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
                                                   @Nullable final CollectorRun aSelectedObject)
                         {
                           aForm.addChild (question ("Hand the run " +
-                                                    _getRunName (aSelectedObject) +
+                                                    RunUIHelper.getRunName (aSelectedObject) +
                                                     " over now, although " +
-                                                    _getWaitReason (aSelectedObject) +
+                                                    RunUIHelper.getWaitReason (aSelectedObject) +
                                                     "? OpenPeppol only processes the latest report it receives: if the Access Point still sends an older generation afterwards, that one wins."));
                         }
 
@@ -131,12 +136,12 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
                                          aSelectedObject.getRunID () +
                                          " for the hand-over");
                             aWPEC.postRedirectGetInternal (success ("The run " +
-                                                                    _getRunName (aSelectedObject) +
+                                                                    RunUIHelper.getRunName (aSelectedObject) +
                                                                     " was released. The worker hands it over."));
                           }
                           else
                             aWPEC.postRedirectGetInternal (error ("The run " +
-                                                                  _getRunName (aSelectedObject) +
+                                                                  RunUIHelper.getRunName (aSelectedObject) +
                                                                   " could not be released - its state changed meanwhile."));
                         }
                       });
@@ -151,9 +156,9 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
                                                   @Nullable final CollectorRun aSelectedObject)
                         {
                           aForm.addChild (question ("Build the report of the run " +
-                                                    _getRunName (aSelectedObject) +
+                                                    RunUIHelper.getRunName (aSelectedObject) +
                                                     " now, although " +
-                                                    _getBuildBlockReason (aSelectedObject) +
+                                                    RunUIHelper.getBuildBlockReason (aSelectedObject) +
                                                     "? Items that arrive later are not part of it; they are shown as late items."));
                         }
 
@@ -173,83 +178,85 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
                                          aSelectedObject.getRunID () +
                                          " for the build although the completeness check blocks it");
                             aWPEC.postRedirectGetInternal (success ("The run " +
-                                                                    _getRunName (aSelectedObject) +
+                                                                    RunUIHelper.getRunName (aSelectedObject) +
                                                                     " was released. The worker builds the report."));
                           }
                           else
                             aWPEC.postRedirectGetInternal (error ("The run " +
-                                                                  _getRunName (aSelectedObject) +
+                                                                  RunUIHelper.getRunName (aSelectedObject) +
                                                                   " could not be released - its state changed meanwhile."));
                         }
                       });
+    addCustomHandler (ACTION_HOLD,
+                      _createHoldHandler (ACTION_HOLD,
+                                          true,
+                                          "Hold the run ",
+                                          "? Its report is created, but not handed over until an operator releases the run."));
+    addCustomHandler (ACTION_RELEASE,
+                      _createHoldHandler (ACTION_RELEASE,
+                                          false,
+                                          "Release the run ",
+                                          "? The worker hands its report over within the next worker interval."));
   }
 
   @NonNull
-  private static String _getDT (@Nullable final OffsetDateTime aDT)
+  private AbstractBootstrapWebPageActionHandlerWithQuery <CollectorRun, WebPageExecutionContext> _createHoldHandler (@NonNull final String sAction,
+                                                                                                                      final boolean bHold,
+                                                                                                                      @NonNull final String sQuestionStart,
+                                                                                                                      @NonNull final String sQuestionEnd)
   {
-    return aDT == null ? "-" : DTF.format (aDT.withOffsetSameInstant (ZoneOffset.UTC));
-  }
-
-  @NonNull
-  private static String _getReportTypeName (@NonNull final EPeppolReportType eReportType)
-  {
-    return switch (eReportType)
+    return new AbstractBootstrapWebPageActionHandlerWithQuery <> (true, sAction, sAction + "-form")
     {
-      case TSR_V10 -> "TSR 1.0";
-      case EUSR_V11 -> "EUSR 1.1";
-      default -> eReportType.getID ();
+      @Override
+      protected void showQuery (@NonNull final WebPageExecutionContext aWPEC,
+                                @NonNull final BootstrapForm aForm,
+                                @Nullable final CollectorRun aSelectedObject)
+      {
+        aForm.addChild (question (sQuestionStart + RunUIHelper.getRunName (aSelectedObject) + sQuestionEnd));
+      }
+
+      @Override
+      protected void performAction (@NonNull final WebPageExecutionContext aWPEC,
+                                    @Nullable final CollectorRun aSelectedObject)
+      {
+        final String sWhat = bHold ? "held" : "released";
+        if (CollectorDBManager.getRunMgr ().setHold (aSelectedObject.getRunID (), bHold).isChanged ())
+        {
+          LOGGER.info ("User '" + aWPEC.getLoggedInUserID () + "' " + sWhat + " the run " + aSelectedObject.getRunID ());
+          aWPEC.postRedirectGetInternal (success ("The run " + RunUIHelper.getRunName (aSelectedObject) + " was " + sWhat + "."));
+        }
+        else
+          aWPEC.postRedirectGetInternal (error ("The run " +
+                                                RunUIHelper.getRunName (aSelectedObject) +
+                                                " could not be " +
+                                                sWhat +
+                                                " - its state changed meanwhile."));
+      }
     };
   }
 
-  @NonNull
-  private static String _getRunName (@NonNull final CollectorRun aRun)
+  private static boolean _canHold (@NonNull final CollectorRun aRun)
   {
-    return _getReportTypeName (aRun.getReportType ()) +
-           " " +
-           aRun.getPeriod () +
-           " generation " +
-           aRun.getGeneration ();
+    return !aRun.isHold () && (aRun.getState () == ERunState.PLANNED || aRun.getState () == ERunState.CREATED);
   }
 
-  /**
-   * @return Why a run in state CREATED waits for its hand-over, or <code>null</code> if it does not
-   *         wait.
-   */
-  @Nullable
-  private static String _getWaitReason (@NonNull final CollectorRun aRun)
+  private static boolean _canRelease (@NonNull final CollectorRun aRun)
   {
-    if (aRun.getState () != ERunState.CREATED || aRun.isHold ())
-      return null;
-    return RunPlanningHelper.getHandOverWaitReason (aRun,
-                                                    CollectorDBManager.getRunMgr ().getAllRunsOfPeriod (aRun.getPeriod ()),
-                                                    CollectorSendingManager.getProfileID (),
-                                                    CollectorSendingManager.getProfile ().isStatusQuerySupported ());
-  }
-
-  /**
-   * @return Why the build of a run in state PLANNED waits for the sources (ADR 0011), or
-   *         <code>null</code> if it does not wait.
-   */
-  @Nullable
-  private static String _getBuildBlockReason (@NonNull final CollectorRun aRun)
-  {
-    if (aRun.getState () != ERunState.PLANNED || !CollectorConfig.isCompletenessBlock ())
-      return null;
-    return CompletenessHelper.getBuildBlockReason (aRun,
-                                                   CollectorDBManager.getSourceMgr ().getAllSources (),
-                                                   true,
-                                                   OffsetDateTime.now (ZoneOffset.UTC));
+    return aRun.isHold () && (aRun.getState () == ERunState.PLANNED || aRun.getState () == ERunState.CREATED);
   }
 
   @NonNull
-  private static String _getDeliveryStatus (@NonNull final CollectorRun aRun)
+  private static IHCNode _getStoredContent (@Nullable final String sContent, @NonNull final String sWhat)
   {
-    if (aRun.getState () != ERunState.HANDED_OVER)
-      return "-";
-    if (aRun.getDeliveryStatus () == null)
-      return aRun.getNextAttemptDT () != null ? "not known yet" : "not tracked";
-    return aRun.getDeliveryStatus ().getID () +
-           (aRun.getDeliveryStatusRaw () != null ? " (" + aRun.getDeliveryStatusRaw () + ")" : "");
+    if (sContent == null)
+      return new HCTextNode ("The " + sWhat + " could not be read from the report storage - see the log");
+    if (sContent.length () > MAX_DISPLAY_LENGTH)
+      return new HCTextNode ("The " +
+                             sWhat +
+                             " has " +
+                             sContent.length () +
+                             " characters, which is too large to be shown here");
+    return new HCPre ().addClass (CApp.CSS_CLASS_SCROLLABLE_PRE).addChild (sContent);
   }
 
   @NonNull
@@ -277,15 +284,21 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
       return true;
     // Runs are never changed or deleted by hand
     if (eFormAction.isCreate ())
-      return SecurityHelper.hasCurrentUserRole (CApp.ROLE_ADMIN_ID);
+      return SecurityHelper.hasCurrentUserRole (CApp.ROLE_OPERATOR_ID);
     if (eFormAction == EWebPageFormAction.CUSTOM && aWPEC.hasAction (ACTION_HAND_OVER_ANYWAY))
       return aSelectedObject != null &&
-             SecurityHelper.hasCurrentUserRole (CApp.ROLE_ADMIN_ID) &&
-             _getWaitReason (aSelectedObject) != null;
+             SecurityHelper.hasCurrentUserRole (CApp.ROLE_OPERATOR_ID) &&
+             RunUIHelper.getWaitReason (aSelectedObject) != null;
+    if (eFormAction == EWebPageFormAction.CUSTOM && aWPEC.hasAction (ACTION_HOLD))
+      return aSelectedObject != null && SecurityHelper.hasCurrentUserRole (CApp.ROLE_OPERATOR_ID) && _canHold (aSelectedObject);
+    if (eFormAction == EWebPageFormAction.CUSTOM && aWPEC.hasAction (ACTION_RELEASE))
+      return aSelectedObject != null &&
+             SecurityHelper.hasCurrentUserRole (CApp.ROLE_OPERATOR_ID) &&
+             _canRelease (aSelectedObject);
     if (eFormAction == EWebPageFormAction.CUSTOM && aWPEC.hasAction (ACTION_BUILD_ANYWAY))
       return aSelectedObject != null &&
-             SecurityHelper.hasCurrentUserRole (CApp.ROLE_ADMIN_ID) &&
-             _getBuildBlockReason (aSelectedObject) != null;
+             SecurityHelper.hasCurrentUserRole (CApp.ROLE_OPERATOR_ID) &&
+             RunUIHelper.getBuildBlockReason (aSelectedObject) != null;
     return false;
   }
 
@@ -294,13 +307,32 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
                                     @NonNull final CollectorRun aSelectedObject,
                                     @NonNull final BootstrapButtonToolbar aToolbar)
   {
-    if (SecurityHelper.hasCurrentUserRole (CApp.ROLE_ADMIN_ID) && _getWaitReason (aSelectedObject) != null)
+    if (SecurityHelper.hasCurrentUserRole (CApp.ROLE_OPERATOR_ID) && RunUIHelper.getWaitReason (aSelectedObject) != null)
       aToolbar.addChild (new BootstrapButton ().addChild ("Hand over anyway")
                                                .setOnClick (_createActionURL (aWPEC,
                                                                               aSelectedObject,
                                                                               ACTION_HAND_OVER_ANYWAY))
                                                .setIcon (EDefaultIcon.YES));
-    if (SecurityHelper.hasCurrentUserRole (CApp.ROLE_ADMIN_ID) && _getBuildBlockReason (aSelectedObject) != null)
+    if (SecurityHelper.hasCurrentUserRole (CApp.ROLE_OPERATOR_ID) && _canHold (aSelectedObject))
+      aToolbar.addChild (new BootstrapButton ().addChild ("Hold")
+                                               .setOnClick (_createActionURL (aWPEC, aSelectedObject, ACTION_HOLD))
+                                               .setIcon (EDefaultIcon.NO));
+    if (SecurityHelper.hasCurrentUserRole (CApp.ROLE_OPERATOR_ID) && _canRelease (aSelectedObject))
+      aToolbar.addChild (new BootstrapButton ().addChild ("Release")
+                                               .setOnClick (_createActionURL (aWPEC, aSelectedObject, ACTION_RELEASE))
+                                               .setIcon (EDefaultIcon.YES));
+    if (isActionAllowed (aWPEC, EWebPageFormAction.CREATE, null) &&
+        aSelectedObject.getState () == ERunState.HANDED_OVER &&
+        RunPlanningHelper.getNextManualGeneration (RunPlanningHelper.getLatestRun (CollectorDBManager.getRunMgr ()
+                                                                                                    .getAllRunsOfPeriod (aSelectedObject.getPeriod ()),
+                                                                                   aSelectedObject.getReportType ()),
+                                                   OffsetDateTime.now (ZoneOffset.UTC)) > 0)
+      aToolbar.addChild (new BootstrapButton ().addChild ("Create replacement")
+                                               .setOnClick (createCreateURL (aWPEC).add (FIELD_PERIOD,
+                                                                                         aSelectedObject.getPeriod ()
+                                                                                                        .toString ()))
+                                               .setIcon (EDefaultIcon.NEW));
+    if (SecurityHelper.hasCurrentUserRole (CApp.ROLE_OPERATOR_ID) && RunUIHelper.getBuildBlockReason (aSelectedObject) != null)
       aToolbar.addChild (new BootstrapButton ().addChild ("Build anyway")
                                                .setOnClick (_createActionURL (aWPEC, aSelectedObject, ACTION_BUILD_ANYWAY))
                                                .setIcon (EDefaultIcon.YES));
@@ -313,16 +345,23 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
     final HCNodeList aNodeList = aWPEC.getNodeList ();
     final Locale aDisplayLocale = aWPEC.getDisplayLocale ();
 
-    aNodeList.addChild (getUIHandler ().createActionHeader ("Run " + _getRunName (aSelectedObject)));
+    aNodeList.addChild (getUIHandler ().createActionHeader ("Run " + RunUIHelper.getRunName (aSelectedObject)));
 
     final BootstrapViewForm aForm = new BootstrapViewForm ();
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Period")
                                                  .setCtrl (aSelectedObject.getPeriod ().toString ()));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Report type")
-                                                 .setCtrl (_getReportTypeName (aSelectedObject.getReportType ())));
+                                                 .setCtrl (RunUIHelper.getReportTypeName (aSelectedObject.getReportType ())));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Generation")
                                                  .setCtrl (Integer.toString (aSelectedObject.getGeneration ())));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("State").setCtrl (aSelectedObject.getState ().getID ()));
+    if (RunUIHelper.isHandOverAlert (aSelectedObject))
+      aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Alert")
+                                                   .setCtrl (error ("The hand-over failed " +
+                                                                    aSelectedObject.getAttemptCount () +
+                                                                    " times - check the last error and the sending profile")));
+    aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Deadline")
+                                                 .setCtrl (RunUIHelper.getDeadline (aSelectedObject)));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Create only (hold)?")
                                                  .setCtrl (EPhotonCoreText.getYesOrNo (aSelectedObject.isHold (),
                                                                                        aDisplayLocale)));
@@ -331,11 +370,11 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
                                                                                                    : aSelectedObject.getItemCount ()
                                                                                                                     .toString ()));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Items received until")
-                                                 .setCtrl (_getDT (aSelectedObject.getItemsUntilDT ())));
+                                                 .setCtrl (RunUIHelper.getDT (aSelectedObject.getItemsUntilDT ())));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Report ID")
                                                  .setCtrl (StringHelper.getNotEmpty (aSelectedObject.getReportID (),
                                                                                      "-")));
-    final String sBlockReason = _getBuildBlockReason (aSelectedObject);
+    final String sBlockReason = RunUIHelper.getBuildBlockReason (aSelectedObject);
     if (sBlockReason != null)
     {
       final String sText = "The build waits: " + sBlockReason;
@@ -350,7 +389,7 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
     if (StringHelper.isNotEmpty (aSelectedObject.getCompletenessWarning ()))
       aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Completeness check")
                                                    .setCtrl (new HCPre ().addChild (aSelectedObject.getCompletenessWarning ())));
-    final String sWaitReason = _getWaitReason (aSelectedObject);
+    final String sWaitReason = RunUIHelper.getWaitReason (aSelectedObject);
     if (sWaitReason != null)
       aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Waiting")
                                                    .setCtrl ("The hand-over waits: " + sWaitReason));
@@ -361,14 +400,16 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
                                                  .setCtrl (StringHelper.getNotEmpty (aSelectedObject.getSbdhInstanceID (),
                                                                                      "-")));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Handed over")
-                                                 .setCtrl (_getDT (aSelectedObject.getSubmittedDT ())));
+                                                 .setCtrl (RunPlanningHelper.isSentLate (aSelectedObject) ? warn (RunUIHelper.getDT (aSelectedObject.getSubmittedDT ()) +
+                                                                                                                  " - sent late: OpenPeppol does not process reports received after the deadline")
+                                                                                                          : new HCTextNode (RunUIHelper.getDT (aSelectedObject.getSubmittedDT ()))));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Sending report ID")
                                                  .setCtrl (StringHelper.getNotEmpty (aSelectedObject.getSendingReportID (),
                                                                                      "-")));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Delivery status")
-                                                 .setCtrl (_getDeliveryStatus (aSelectedObject) +
+                                                 .setCtrl (RunUIHelper.getDeliveryStatus (aSelectedObject) +
                                                            (aSelectedObject.getDeliveryStatusDT () != null ? ", queried " +
-                                                                                                             _getDT (aSelectedObject.getDeliveryStatusDT ())
+                                                                                                             RunUIHelper.getDT (aSelectedObject.getDeliveryStatusDT ())
                                                                                                            : "")));
     if (aSelectedObject.getReleaseConfirmedBy () != null)
       aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Released by")
@@ -376,7 +417,7 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Failed attempts")
                                                  .setCtrl (Integer.toString (aSelectedObject.getAttemptCount ())));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Next attempt")
-                                                 .setCtrl (_getDT (aSelectedObject.getNextAttemptDT ())));
+                                                 .setCtrl (RunUIHelper.getDT (aSelectedObject.getNextAttemptDT ())));
     if (StringHelper.isNotEmpty (aSelectedObject.getLastError ()))
       aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Last error")
                                                    .setCtrl (new HCPre ().addChild (aSelectedObject.getLastError ())));
@@ -384,15 +425,32 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
                                                  .setCtrl (aSelectedObject.getLeaseOwner () == null ? "-"
                                                                                                     : aSelectedObject.getLeaseOwner () +
                                                                                                       " until " +
-                                                                                                      _getDT (aSelectedObject.getLeaseUntil ())));
+                                                                                                      RunUIHelper.getDT (aSelectedObject.getLeaseUntil ())));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Created")
-                                                 .setCtrl (_getDT (aSelectedObject.getCreatedDT ()) +
+                                                 .setCtrl (RunUIHelper.getDT (aSelectedObject.getCreatedDT ()) +
                                                            " by '" +
                                                            aSelectedObject.getCreatedBy () +
                                                            "'"));
     aForm.addFormGroup (new BootstrapFormGroup ().setLabel ("Completed")
-                                                 .setCtrl (_getDT (aSelectedObject.getCompletedDT ())));
+                                                 .setCtrl (RunUIHelper.getDT (aSelectedObject.getCompletedDT ())));
     aNodeList.addChild (aForm);
+
+    // The stored report and sending report
+    if (aSelectedObject.getReportID () != null)
+    {
+      final PeppolReportData aReport = CollectorDBManager.getReportStorageReader ()
+                                                         .getPeppolReport (aSelectedObject.getReportID ());
+      aNodeList.addChild (h3 ("Report"));
+      aNodeList.addChild (_getStoredContent (aReport == null ? null : aReport.getReportXMLString (), "report"));
+    }
+    if (aSelectedObject.getSendingReportID () != null)
+    {
+      final PeppolReportSendingReportData aSendingReport = CollectorDBManager.getReportStorageReader ()
+                                                                             .getPeppolReportingSendingReport (aSelectedObject.getSendingReportID ());
+      aNodeList.addChild (h3 ("Sending report"));
+      aNodeList.addChild (_getStoredContent (aSendingReport == null ? null : aSendingReport.getSendingReportContent (),
+                                             "sending report"));
+    }
   }
 
   @Override
@@ -405,7 +463,11 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
   {
     aForm.addChild (getUIHandler ().createActionHeader ("Create report"));
     aForm.addChild (info ("The worker creates, validates and stores the report within the next worker interval. " +
-                          "A new generation can be created here only after the latest one is INVALID or FAILED."));
+                          "A new generation can be created after the latest one is INVALID or FAILED, and as a replacement of a report that was handed over until the deadline " +
+                          "(end of day " +
+                          RunPlanningHelper.DEADLINE_DAY_OF_MONTH +
+                          " of the following month, UTC). OpenPeppol only processes the latest report it receives, so a replacement must be complete - " +
+                          "it includes every item stored when it is created."));
 
     final YearMonth aPreviousMonth = YearMonth.now (Clock.systemUTC ()).minusMonths (1);
     aForm.addFormGroup (new BootstrapFormGroup ().setLabelMandatory ("Period")
@@ -467,6 +529,7 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
     if (bEUSR)
       aReportTypes.add (EPeppolReportType.EUSR_V11);
 
+    final OffsetDateTime aNow = OffsetDateTime.now (ZoneOffset.UTC);
     final ICommonsList <Integer> aGenerations = new CommonsArrayList <> ();
     if (aPeriod != null && aFormErrors.isEmpty ())
     {
@@ -474,15 +537,19 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
       for (final EPeppolReportType eReportType : aReportTypes)
       {
         final CollectorRun aLatest = RunPlanningHelper.getLatestRun (aRunsOfPeriod, eReportType);
-        final int nGeneration = RunPlanningHelper.getNextManualGeneration (aLatest);
+        final int nGeneration = RunPlanningHelper.getNextManualGeneration (aLatest, aNow);
         if (nGeneration == 0)
-          aFormErrors.addFieldError (eReportType == EPeppolReportType.TSR_V10 ? FIELD_TSR : FIELD_EUSR,
-                                     "The run " +
-                                                                                                        _getRunName (aLatest) +
-                                                                                                        " is in state " +
-                                                                                                        aLatest.getState ()
-                                                                                                               .getID () +
-                                                                                                        ".");
+        {
+          final String sField = eReportType == EPeppolReportType.TSR_V10 ? FIELD_TSR : FIELD_EUSR;
+          if (aLatest.getState () == ERunState.HANDED_OVER)
+            aFormErrors.addFieldError (sField,
+                                       "The run " +
+                                               RunUIHelper.getRunName (aLatest) +
+                                               " was handed over and the deadline has passed - OpenPeppol does not process a replacement any more.");
+          else
+            aFormErrors.addFieldError (sField,
+                                       "The run " + RunUIHelper.getRunName (aLatest) + " is in state " + aLatest.getState ().getID () + ".");
+        }
         aGenerations.add (Integer.valueOf (nGeneration));
       }
     }
@@ -506,7 +573,7 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
                        " generation " +
                        nGeneration +
                        (bHold ? " (hold)" : ""));
-          aCreated.add (_getReportTypeName (eReportType) + " generation " + nGeneration);
+          aCreated.add (RunUIHelper.getReportTypeName (eReportType) + " generation " + nGeneration);
         }
       }
       if (aCreated.size () == aReportTypes.size ())
@@ -561,14 +628,14 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
     {
       final HCRow aRow = aTable.addBodyRow ();
       aRow.addCell (new HCA (createViewURL (aWPEC, aRun)).addChild (aRun.getPeriod ().toString ()));
-      aRow.addCell (_getReportTypeName (aRun.getReportType ()));
+      aRow.addCell (RunUIHelper.getReportTypeName (aRun.getReportType ()));
       aRow.addCell (Integer.toString (aRun.getGeneration ()));
-      aRow.addCell (aRun.getState ().getID ());
+      aRow.addCell (RunUIHelper.isHandOverAlert (aRun) ? badgeDanger (aRun.getState ().getID ()) : new HCTextNode (aRun.getState ().getID ()));
       aRow.addCell (EPhotonCoreText.getYesOrNo (aRun.isHold (), aDisplayLocale));
       aRow.addCell (aRun.getItemCount () == null ? "-" : aRun.getItemCount ().toString ());
-      aRow.addCell (_getDeliveryStatus (aRun));
+      aRow.addCell (RunUIHelper.getDeliveryStatus (aRun));
       aRow.addCell (Integer.toString (aRun.getAttemptCount ()));
-      aRow.addCell (_getDT (aRun.getCreatedDT ()));
+      aRow.addCell (RunUIHelper.getDT (aRun.getCreatedDT ()));
       aRow.addCell (createEmptyAction ());
     }
 

@@ -25,6 +25,8 @@ import com.helger.annotation.concurrent.Immutable;
 import com.helger.annotation.style.CodingStyleguideUnaware;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsMap;
+import com.helger.html.css.DefaultCSSClassProvider;
+import com.helger.html.css.ICSSClassProvider;
 import com.helger.photon.security.CSecurity;
 import com.helger.text.locale.LocaleCache;
 
@@ -38,6 +40,8 @@ public final class CApp
 {
   /** The only locale of the user interface (English only, Q12) */
   public static final Locale DEFAULT_LOCALE = LocaleCache.getInstance ().getLocale ("en", "GB");
+  /** CSS class of a pre-formatted block with a maximum height that scrolls, e.g. a report XML */
+  public static final ICSSClassProvider CSS_CLASS_SCROLLABLE_PRE = DefaultCSSClassProvider.create ("app-scrollable-pre");
 
   private static final String APPLICATION_TITLE = "Peppol Reporting Collector";
 

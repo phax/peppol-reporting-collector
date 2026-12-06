@@ -353,4 +353,34 @@ public interface IRunManager
    */
   @NonNull
   EChange setCompletenessOverride (long nID, @NonNull @Nonempty String sOverrideBy);
+
+  /**
+   * An operator holds or releases a run in state {@link ERunState#PLANNED} or
+   * {@link ERunState#CREATED}. A held run is built, but not handed over (ADR 0011).
+   *
+   * @param nID
+   *        The run ID.
+   * @param bHold
+   *        <code>true</code> to hold, <code>false</code> to release.
+   * @return {@link EChange#CHANGED} if the run was updated, {@link EChange#UNCHANGED} if the run is
+   *         in another state or already has this hold flag.
+   */
+  @NonNull
+  EChange setHold (long nID, boolean bHold);
+
+  /**
+   * End a run in state {@link ERunState#CREATED} as {@link ERunState#FAILED}, e.g. a replacement
+   * whose hand-over is refused after the deadline (ADR 0011). The lease is released.
+   *
+   * @param nID
+   *        The run ID.
+   * @param sLeaseOwner
+   *        The lease owner. May neither be <code>null</code> nor empty.
+   * @param sError
+   *        The reason. May neither be <code>null</code> nor empty.
+   * @return {@link EChange#CHANGED} if the run was updated, {@link EChange#UNCHANGED} if the caller
+   *         does not hold the lease any more.
+   */
+  @NonNull
+  EChange setFailed (long nID, @NonNull @Nonempty String sLeaseOwner, @NonNull @Nonempty String sError);
 }

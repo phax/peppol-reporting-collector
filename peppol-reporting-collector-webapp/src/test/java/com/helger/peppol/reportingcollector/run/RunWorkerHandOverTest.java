@@ -443,4 +443,38 @@ public final class RunWorkerHandOverTest
     assertEquals (1, aHandOver.getQueriedMessageIDs ().size ());
     assertEquals (_getRun (2).getSbdhInstanceID (), aHandOver.getQueriedMessageIDs ().getFirstOrNull ());
   }
+
+  @Test
+  public void testReplacementIsRefusedAfterTheDeadline ()
+  {
+    _createRun (1, false);
+    final FakeReportHandOver aHandOver = new FakeReportHandOver (PROFILE, false).setHandOver (x -> ReportHandOverResult.handedOver ("sr"));
+    assertTrue (_worker (aHandOver).processNextDueRun ());
+    assertEquals (ERunState.HANDED_OVER, _getRun (1).getState ());
+
+    // The replacement is built in time, but handed over only after the deadline
+    _createRun (2, false);
+    assertTrue (m_aRunMgr.setReleaseConfirmed (_getRun (2).getRunID (), "admin").isChanged ());
+    m_aClock.advance (Duration.between (NOW, Instant.parse ("2026-12-16T00:00:00Z")));
+    assertTrue (_worker (aHandOver).processNextDueRun ());
+
+    final CollectorRun aRun = _getRun (2);
+    assertEquals (ERunState.FAILED, aRun.getState ());
+    assertTrue (aRun.getLastError ().startsWith ("The deadline passed"), aRun.getLastError ());
+    assertNotNull (aRun.getCompletedDT ());
+    assertEquals (1, aHandOver.getHandedOverMessageIDs ().size ());
+  }
+
+  @Test
+  public void testFirstGenerationIsSentLate ()
+  {
+    _createRun (1, false);
+    // One second after the deadline: sent anyway, but marked as late
+    m_aClock.advance (Duration.between (NOW, Instant.parse ("2026-12-16T00:00:00Z")));
+    final FakeReportHandOver aHandOver = new FakeReportHandOver (PROFILE, false).setHandOver (x -> ReportHandOverResult.handedOver ("sr"));
+    assertTrue (_worker (aHandOver).processNextDueRun ());
+    final CollectorRun aRun = _getRun (1);
+    assertEquals (ERunState.HANDED_OVER, aRun.getState ());
+    assertTrue (RunPlanningHelper.isSentLate (aRun));
+  }
 }

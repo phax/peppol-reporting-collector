@@ -351,6 +351,21 @@ public final class RunWorker
 
   private void _startHandOver (@NonNull final CollectorRun aRun)
   {
+    // A replacement of a report that was handed over is refused after the deadline (ADR 0011)
+    final OffsetDateTime aNow = OffsetDateTime.ofInstant (m_aClock.instant (), ZoneOffset.UTC);
+    if (!RunPlanningHelper.isBeforeDeadline (aRun.getPeriod (), aNow) &&
+        RunPlanningHelper.isReplacementOfHandedOverReport (aRun, m_aRunMgr.getAllRunsOfPeriod (aRun.getPeriod ())))
+    {
+      final String sError = "The deadline passed: the replacement of a report that was handed over is not handed over any more, because OpenPeppol does not process reports received after the end of day " +
+                            RunPlanningHelper.DEADLINE_DAY_OF_MONTH +
+                            " (UTC)";
+      if (m_aRunMgr.setFailed (aRun.getRunID (), m_sInstanceID, sError).isChanged ())
+        LOGGER.error ("Run " + aRun.getRunID () + " (" + _getRunName (aRun) + "): " + sError);
+      else
+        _lostLease (aRun, "the refusal is not recorded");
+      return;
+    }
+
     final String sWaitReason = getHandOverWaitReason (aRun);
     if (sWaitReason != null)
     {

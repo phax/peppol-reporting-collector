@@ -19,6 +19,7 @@ package com.helger.peppol.reportingcollector.ui.secure;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URLEncoder;
@@ -26,7 +27,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.YearMonth;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
@@ -36,6 +39,8 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.helger.collection.commons.CommonsArrayList;
+import com.helger.collection.commons.ICommonsList;
 import com.helger.peppol.reportingcollector.config.CApp;
 import com.helger.peppol.reportingcollector.db.CollectorDBManager;
 import com.helger.peppol.reportingcollector.db.IRunManager;
@@ -55,6 +60,7 @@ import com.helger.photon.security.user.IUserManager;
 public final class PageSecureRunsTest extends AbstractWebAppTest
 {
   private static final String VIEWER_LOGIN = "runs-viewer@example.org";
+  private static final String OPERATOR_LOGIN = "runs-operator@example.org";
   private static final String PASSWORD = "Test-Passw0rd-3";
   private static final String PAGE = "/secure?menuitem=" + CMenuSecure.MENU_RUNS;
   private static final Pattern HIDDEN_INPUT = Pattern.compile ("<input[^>]*type=\"hidden\"[^>]*>");
@@ -80,6 +86,20 @@ public final class PageSecureRunsTest extends AbstractWebAppTest
                                                     false);
       assertNotNull (aViewer);
       PhotonSecurityManager.getUserGroupMgr ().assignUserToUserGroup (CApp.USERGROUP_VIEWERS_ID, aViewer.getID ());
+    }
+    if (aUserMgr.getUserOfLoginName (OPERATOR_LOGIN) == null)
+    {
+      final IUser aOperator = aUserMgr.createNewUser (OPERATOR_LOGIN,
+                                                      OPERATOR_LOGIN,
+                                                      PASSWORD,
+                                                      null,
+                                                      null,
+                                                      null,
+                                                      CApp.DEFAULT_LOCALE,
+                                                      null,
+                                                      false);
+      assertNotNull (aOperator);
+      PhotonSecurityManager.getUserGroupMgr ().assignUserToUserGroup (CApp.USERGROUP_OPERATORS_ID, aOperator.getID ());
     }
 
     // The database of the web application tests is kept, so use a period without runs
@@ -204,5 +224,103 @@ public final class PageSecureRunsTest extends AbstractWebAppTest
                                                                                              m_aPeriod +
                                                                                              " generation 1 is in state PLANNED."));
     assertEquals (2, aRunMgr.getAllRunsOfPeriod (m_aPeriod).size ());
+  }
+
+  /**
+   * Answer the query of a custom action with "yes": submit the form of the query page.
+   */
+  private HttpResponse <String> _confirm (final HttpClient aClient, final String sAction, final CollectorRun aRun)
+                                                                                                                  throws Exception
+  {
+    final String sQuery = get (aClient, PAGE + "&action=" + sAction + "&object=" + aRun.getID ()).body ();
+    return post (aClient, PAGE, _formBody (_getHiddenFields (sQuery)));
+  }
+
+  @Test
+  public void testOperatorHoldsAndReleases () throws Exception
+  {
+    final IRunManager aRunMgr = CollectorDBManager.getRunMgr ();
+    assertTrue (aRunMgr.createRunIfAbsent (m_aPeriod, EPeppolReportType.TSR_V10, 1, false, "test").isChanged ());
+    final CollectorRun aRun = aRunMgr.getRun (m_aPeriod, EPeppolReportType.TSR_V10, 1);
+
+    // A viewer can neither hold nor release
+    final HttpClient aViewer = login (VIEWER_LOGIN, PASSWORD);
+    assertFalse (get (aViewer, PAGE + "&action=view&object=" + aRun.getID ()).body ().contains (">Hold<"));
+    _confirm (aViewer, "hold", aRun);
+    assertFalse (aRunMgr.getRunOfID (aRun.getRunID ()).isHold ());
+
+    final HttpClient aOperator = login (OPERATOR_LOGIN, PASSWORD);
+    final String sView = get (aOperator, PAGE + "&action=view&object=" + aRun.getID ()).body ();
+    assertTrue (sView.contains ("Hold"), sView);
+    assertFalse (sView.contains (">Release<"), sView);
+    assertTrue (get (aOperator, PAGE + "&action=hold&object=" + aRun.getID ()).body ()
+                                                                            .contains ("Hold the run TSR 1.0 " +
+                                                                                       m_aPeriod +
+                                                                                       " generation 1?"));
+    assertEquals (303, _confirm (aOperator, "hold", aRun).statusCode ());
+    assertTrue (aRunMgr.getRunOfID (aRun.getRunID ()).isHold ());
+
+    assertEquals (303, _confirm (aOperator, "release", aRun).statusCode ());
+    assertFalse (aRunMgr.getRunOfID (aRun.getRunID ()).isHold ());
+  }
+
+  /**
+   * Claim the run the way the worker does. Other due runs of the shared database may come first;
+   * they are released again.
+   */
+  private static void _claim (final long nID, final ERunState eState)
+  {
+    final IRunManager aRunMgr = CollectorDBManager.getRunMgr ();
+    final ICommonsList <Long> aOtherClaims = new CommonsArrayList <> ();
+    CollectorRun aClaimed;
+    while ((aClaimed = aRunMgr.claimNextDueRun ("test-instance", Duration.ofMinutes (1), EnumSet.of (eState))) != null &&
+           aClaimed.getRunID () != nID)
+      aOtherClaims.add (Long.valueOf (aClaimed.getRunID ()));
+    for (final Long aOther : aOtherClaims)
+      aRunMgr.releaseLease (aOther.longValue (), "test-instance");
+    assertNotNull (aClaimed);
+  }
+
+  @Test
+  public void testReplacementAfterTheDeadlineIsRefused () throws Exception
+  {
+    // Hand the TSR of the (long past) period over
+    final IRunManager aRunMgr = CollectorDBManager.getRunMgr ();
+    assertTrue (aRunMgr.createRunIfAbsent (m_aPeriod, EPeppolReportType.TSR_V10, 1, false, "test").isChanged ());
+    final long nID = aRunMgr.getRun (m_aPeriod, EPeppolReportType.TSR_V10, 1).getRunID ();
+    _claim (nID, ERunState.PLANNED);
+    assertTrue (aRunMgr.setReportStored (nID, "test-instance", ERunState.CREATED, "report", 0, null, null).isChanged ());
+    _claim (nID, ERunState.CREATED);
+    assertTrue (aRunMgr.setSubmitting (nID, "test-instance", "msg", "test-profile").isChanged ());
+    assertTrue (aRunMgr.setHandedOver (nID, "test-instance", null, null).isChanged ());
+
+    final HttpClient aOperator = login (OPERATOR_LOGIN, PASSWORD);
+    final String sResult = _submitCreate (aOperator, m_aPeriod.toString (), true, false, false).body ();
+    assertTrue (sResult.contains ("The run TSR 1.0 " +
+                                  m_aPeriod +
+                                  " generation 1 was handed over and the deadline has passed - OpenPeppol does not process a replacement any more."),
+                sResult);
+    assertNull (aRunMgr.getRun (m_aPeriod, EPeppolReportType.TSR_V10, 2));
+    // No button either
+    assertFalse (get (aOperator, PAGE + "&action=view&object=" + nID).body ().contains ("Create replacement"));
+  }
+
+  @Test
+  public void testDashboard () throws Exception
+  {
+    // The run may exist from an earlier test run, the database is kept
+    CollectorDBManager.getRunMgr ()
+                      .createRunIfAbsent (YearMonth.now (Clock.systemUTC ()).minusMonths (1),
+                                          EPeppolReportType.TSR_V10,
+                                          1,
+                                          true,
+                                          "test");
+    final HttpClient aViewer = login (VIEWER_LOGIN, PASSWORD);
+    final String sStart = get (aViewer, "/secure?menuitem=" + CMenuSecure.MENU_START).body ();
+    assertTrue (sStart.contains ("Attention"), sStart);
+    assertTrue (sStart.contains ("Periods"), sStart);
+    assertTrue (sStart.contains ("Sources"), sStart);
+    assertTrue (sStart.contains (YearMonth.now (Clock.systemUTC ()).minusMonths (1).toString ()), sStart);
+    assertTrue (sStart.contains ("The period is not over"), sStart);
   }
 }

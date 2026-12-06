@@ -17,6 +17,7 @@
 package com.helger.peppol.reportingcollector.db.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -337,5 +338,38 @@ public final class RunManagerJdbcTest
     assertEquals (1, aRuns.get (2).getGeneration ());
     assertEquals (YearMonth.of (2026, 10), aRuns.get (3).getPeriod ());
     assertEquals (2, aMgr.getAllRuns (2).size ());
+  }
+
+  @Test
+  public void testHoldAndFailed ()
+  {
+    final IRunManager aMgr = m_aTestDB.getDatabase ().getRunMgr ();
+    assertTrue (aMgr.createRunIfAbsent (PERIOD, EPeppolReportType.TSR_V10, 1, false, "admin").isChanged ());
+    final long nID = aMgr.getRun (PERIOD, EPeppolReportType.TSR_V10, 1).getRunID ();
+
+    // Hold and release in PLANNED, each only once
+    assertTrue (aMgr.setHold (nID, true).isChanged ());
+    assertFalse (aMgr.setHold (nID, true).isChanged ());
+    assertTrue (aMgr.getRunOfID (nID).isHold ());
+    assertTrue (aMgr.setHold (nID, false).isChanged ());
+    assertFalse (aMgr.getRunOfID (nID).isHold ());
+
+    // FAILED needs the lease and state CREATED
+    assertNotNull (aMgr.claimNextDueRun ("a", LEASE, DUE_STATES));
+    assertTrue (aMgr.setFailed (nID, "a", "error").isUnchanged ());
+    assertTrue (aMgr.setReportStored (nID, "a", ERunState.CREATED, "report", 0, null, null).isChanged ());
+    assertTrue (aMgr.setHold (nID, true).isChanged ());
+    assertTrue (aMgr.setHold (nID, false).isChanged ());
+    assertNotNull (aMgr.claimNextDueRun ("a", LEASE, EnumSet.of (ERunState.CREATED)));
+    assertTrue (aMgr.setFailed (nID, "b", "error").isUnchanged ());
+    assertTrue (aMgr.setFailed (nID, "a", "deadline passed").isChanged ());
+
+    final CollectorRun aRun = aMgr.getRunOfID (nID);
+    assertEquals (ERunState.FAILED, aRun.getState ());
+    assertEquals ("deadline passed", aRun.getLastError ());
+    assertNotNull (aRun.getCompletedDT ());
+    assertNull (aRun.getLeaseOwner ());
+    // Not in a final state
+    assertTrue (aMgr.setHold (nID, true).isUnchanged ());
   }
 }

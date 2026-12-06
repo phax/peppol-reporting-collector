@@ -369,6 +369,13 @@ public final class IngestServiceTest
         throw new UnsupportedOperationException ();
       }
 
+      public long getItemCountReceivedAfter (final LocalDate aStartDateIncl,
+                                             final LocalDate aEndDateIncl,
+                                             final OffsetDateTime aReceivedAfterExcl)
+      {
+        throw new UnsupportedOperationException ();
+      }
+
       public ESuccess forEachItem (final LocalDate aStartDateIncl,
                                    final LocalDate aEndDateIncl,
                                    final OffsetDateTime aReceivedUntilIncl,

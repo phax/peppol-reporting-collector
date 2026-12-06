@@ -260,6 +260,13 @@ public final class ReportCreatorTest
         return OffsetDateTime.parse ("2026-12-01T00:00:00Z");
       }
 
+      public long getItemCountReceivedAfter (final LocalDate aStartDateIncl,
+                                             final LocalDate aEndDateIncl,
+                                             final OffsetDateTime aReceivedAfterExcl)
+      {
+        throw new UnsupportedOperationException ();
+      }
+
       public ESuccess forEachItem (final LocalDate aStartDateIncl,
                                    final LocalDate aEndDateIncl,
                                    final OffsetDateTime aReceivedUntilIncl,

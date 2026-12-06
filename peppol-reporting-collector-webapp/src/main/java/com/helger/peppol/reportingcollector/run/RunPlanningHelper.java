@@ -123,22 +123,73 @@ public final class RunPlanningHelper
   }
 
   /**
-   * An operator may create the first generation of a report, or a new generation after the latest
-   * one ended as {@link ERunState#INVALID} or {@link ERunState#FAILED}. Replacements of a report
-   * that was handed over are not offered yet.
+   * An operator may create the first generation of a report, a new generation after the latest
+   * one ended as {@link ERunState#INVALID} or {@link ERunState#FAILED}, and a replacement of a report
+   * that was handed over until the deadline (ADR 0011).
    *
    * @param aLatestRun
    *        The latest generation of the report type in the period. May be <code>null</code>.
+   * @param aNow
+   *        The current time. May not be <code>null</code>.
    * @return The generation to create, or 0 if the operator may not create one.
    */
-  public static int getNextManualGeneration (@Nullable final CollectorRun aLatestRun)
+  public static int getNextManualGeneration (@Nullable final CollectorRun aLatestRun, @NonNull final OffsetDateTime aNow)
   {
+    ValueEnforcer.notNull (aNow, "Now");
     if (aLatestRun == null)
       return 1;
     final ERunState eState = aLatestRun.getState ();
     if (eState == ERunState.INVALID || eState == ERunState.FAILED)
       return aLatestRun.getGeneration () + 1;
+    if (eState == ERunState.HANDED_OVER && isBeforeDeadline (aLatestRun.getPeriod (), aNow))
+      return aLatestRun.getGeneration () + 1;
     return 0;
+  }
+
+  /**
+   * @param aPeriod
+   *        The reporting period. May not be <code>null</code>.
+   * @param aNow
+   *        The current time. May not be <code>null</code>.
+   * @return <code>true</code> if the deadline of the period has not passed yet.
+   */
+  public static boolean isBeforeDeadline (@NonNull final YearMonth aPeriod, @NonNull final OffsetDateTime aNow)
+  {
+    ValueEnforcer.notNull (aNow, "Now");
+    return aNow.isBefore (getDeadlineEnd (aPeriod));
+  }
+
+  /**
+   * @param aRun
+   *        The run. May not be <code>null</code>.
+   * @param aRunsOfPeriod
+   *        All runs of the period. May not be <code>null</code>.
+   * @return <code>true</code> if an older generation of the same report type was handed over, so
+   *         that the run replaces a report OpenPeppol may have received already.
+   */
+  public static boolean isReplacementOfHandedOverReport (@NonNull final CollectorRun aRun,
+                                                         @NonNull final Iterable <CollectorRun> aRunsOfPeriod)
+  {
+    ValueEnforcer.notNull (aRun, "Run");
+    ValueEnforcer.notNull (aRunsOfPeriod, "RunsOfPeriod");
+    for (final CollectorRun aOther : aRunsOfPeriod)
+      if (aOther.getReportType () == aRun.getReportType () &&
+          aOther.getGeneration () < aRun.getGeneration () &&
+          aOther.getState () == ERunState.HANDED_OVER)
+        return true;
+    return false;
+  }
+
+  /**
+   * @param aRun
+   *        The run. May not be <code>null</code>.
+   * @return <code>true</code> if the run was handed over after the deadline of its period, so that
+   *         OpenPeppol does not process it (ADR 0011).
+   */
+  public static boolean isSentLate (@NonNull final CollectorRun aRun)
+  {
+    ValueEnforcer.notNull (aRun, "Run");
+    return aRun.getSubmittedDT () != null && !isBeforeDeadline (aRun.getPeriod (), aRun.getSubmittedDT ());
   }
 
   /**

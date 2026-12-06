@@ -77,6 +77,7 @@ public final class CollectorConfig
   public static final int DEFAULT_SCHEDULE_MINUTE = 7;
   public static final ZoneId DEFAULT_SCHEDULE_TIME_ZONE = ZoneOffset.UTC;
   public static final Duration DEFAULT_COMPLETENESS_MAX_SILENCE = Duration.ofDays (7);
+  public static final int DEFAULT_SENDING_ALERT_AFTER = 5;
 
   private CollectorConfig ()
   {}
@@ -445,6 +446,15 @@ public final class CollectorConfig
   public static boolean isCompletenessBlock ()
   {
     return getConfig ().getAsBoolean ("peppol.collector.completeness.block", false);
+  }
+
+  /**
+   * @return The number of failed hand-over attempts after which a run in SUBMITTING is shown as an
+   *         error. Defaults to {@value #DEFAULT_SENDING_ALERT_AFTER}.
+   */
+  public static int getSendingAlertAfter ()
+  {
+    return _getIntInRange ("peppol.collector.sending.alert-after", 1, Integer.MAX_VALUE, DEFAULT_SENDING_ALERT_AFTER);
   }
 
   private static final class DefaultInstanceIDHolder

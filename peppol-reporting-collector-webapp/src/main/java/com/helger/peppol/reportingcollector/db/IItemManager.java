@@ -104,6 +104,25 @@ public interface IItemManager
   OffsetDateTime getMaxReceivedDT (@NonNull LocalDate aStartDateIncl, @NonNull LocalDate aEndDateIncl);
 
   /**
+   * Count the items with an exchange date in the provided range that were received after the
+   * provided time: the late items of a report (ADR 0011).
+   *
+   * @param aStartDateIncl
+   *        The first day, inclusive, UTC. May not be <code>null</code>.
+   * @param aEndDateIncl
+   *        The last day, inclusive, UTC. May not be <code>null</code>.
+   * @param aReceivedAfterExcl
+   *        Only items received after this time are counted. <code>null</code> counts every item of
+   *        the range - for a report that was built from no items.
+   * @return The number of items, &ge; 0.
+   * @throws CollectorDBException
+   *         if the database could not be read
+   */
+  long getItemCountReceivedAfter (@NonNull LocalDate aStartDateIncl,
+                                  @NonNull LocalDate aEndDateIncl,
+                                  @Nullable OffsetDateTime aReceivedAfterExcl);
+
+  /**
    * Pass every item with an exchange date in the provided range to the consumer, while the result
    * is read. This is the read access of the report creation
    * (<code>IPeppolReportingItemReader</code>).

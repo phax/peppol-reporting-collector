@@ -295,6 +295,24 @@ public class ItemManagerJdbc extends AbstractCollectorJdbcManager implements IIt
     return aRow.isSet () ? fromDB (aRow.get ().getAsLocalDateTime (0)) : null;
   }
 
+  public long getItemCountReceivedAfter (@NonNull final LocalDate aStartDateIncl,
+                                         @NonNull final LocalDate aEndDateIncl,
+                                         @Nullable final OffsetDateTime aReceivedAfterExcl)
+  {
+    final long ret = newExecutor ().queryCount ("SELECT COUNT(*) FROM " +
+                                                m_sTableName +
+                                                " WHERE exchangedt >= ? AND exchangedt < ?" +
+                                                (aReceivedAfterExcl == null ? "" : " AND received_dt > ?"),
+                                                _getRangeParams (aStartDateIncl, aEndDateIncl, aReceivedAfterExcl));
+    if (ret < 0)
+      throw new CollectorDBException ("Failed to count the late items between " +
+                                      aStartDateIncl +
+                                      " and " +
+                                      aEndDateIncl +
+                                      " - see the preceding log");
+    return ret;
+  }
+
   @NonNull
   public ESuccess forEachItem (@NonNull final LocalDate aStartDateIncl,
                                @NonNull final LocalDate aEndDateIncl,

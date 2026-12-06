@@ -64,3 +64,8 @@
 .invalid-feedback {
   display: block;
 }
+
+.app-scrollable-pre {
+	max-height: 30rem;
+	overflow: auto;
+}

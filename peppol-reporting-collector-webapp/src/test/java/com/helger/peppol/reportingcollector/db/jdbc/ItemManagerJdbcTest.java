@@ -276,6 +276,11 @@ public final class ItemManagerJdbcTest
       assertTrue (aMgr.forEachItem (aStart, aEnd, null, aRead::add).isSuccess ());
       assertEquals (3, aRead.size ());
       assertEquals (Instant.parse ("2026-12-01T00:00:10.002Z"), aMgr.getMaxReceivedDT (aStart, aEnd).toInstant ());
+
+      // Late items: only c3 was received after the cut-off; without a cut-off all items count
+      assertEquals (1, aMgr.getItemCountReceivedAfter (aStart, aEnd, aCutOff));
+      assertEquals (3, aMgr.getItemCountReceivedAfter (aStart, aEnd, null));
+      assertEquals (0, aMgr.getItemCountReceivedAfter (aStart, aEnd, aMgr.getMaxReceivedDT (aStart, aEnd)));
     }
   }
 }
