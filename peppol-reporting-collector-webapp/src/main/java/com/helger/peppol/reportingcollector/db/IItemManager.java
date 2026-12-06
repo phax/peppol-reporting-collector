@@ -123,6 +123,20 @@ public interface IItemManager
                                   @Nullable OffsetDateTime aReceivedAfterExcl);
 
   /**
+   * Delete the items with an exchange date in the provided range. Only the retention job does this
+   * (ADR 0006).
+   *
+   * @param aStartDateIncl
+   *        The first day, inclusive, UTC. May not be <code>null</code>.
+   * @param aEndDateIncl
+   *        The last day, inclusive, UTC. May not be <code>null</code>.
+   * @return The number of deleted items, &ge; 0.
+   * @throws CollectorDBException
+   *         if the items could not be deleted
+   */
+  long deleteItems (@NonNull LocalDate aStartDateIncl, @NonNull LocalDate aEndDateIncl);
+
+  /**
    * Pass every item with an exchange date in the provided range to the consumer, while the result
    * is read. This is the read access of the report creation
    * (<code>IPeppolReportingItemReader</code>).

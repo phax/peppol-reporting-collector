@@ -313,6 +313,21 @@ public class ItemManagerJdbc extends AbstractCollectorJdbcManager implements IIt
     return ret;
   }
 
+  public long deleteItems (@NonNull final LocalDate aStartDateIncl, @NonNull final LocalDate aEndDateIncl)
+  {
+    final long ret = newExecutor ().insertOrUpdateOrDelete ("DELETE FROM " +
+                                                            m_sTableName +
+                                                            " WHERE exchangedt >= ? AND exchangedt < ?",
+                                                            _getRangeParams (aStartDateIncl, aEndDateIncl, null));
+    if (ret < 0)
+      throw new CollectorDBException ("Failed to delete the items between " +
+                                      aStartDateIncl +
+                                      " and " +
+                                      aEndDateIncl +
+                                      " - see the preceding log");
+    return ret;
+  }
+
   @NonNull
   public ESuccess forEachItem (@NonNull final LocalDate aStartDateIncl,
                                @NonNull final LocalDate aEndDateIncl,

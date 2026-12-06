@@ -138,6 +138,24 @@ public final class IngestService
     return ret;
   }
 
+  /**
+   * @param s
+   *        A value sent by a client. May be <code>null</code>.
+   * @return The value with every control character (e.g. a line break) replaced by '?', so that it
+   *         cannot forge log lines. Never <code>null</code>.
+   */
+  @NonNull
+  @VisibleForTesting
+  static String getLogSafe (@Nullable final String s)
+  {
+    if (s == null)
+      return "null";
+    final StringBuilder aSB = new StringBuilder (s.length ());
+    for (final char c : s.toCharArray ())
+      aSB.append (Character.isISOControl (c) ? '?' : c);
+    return aSB.toString ();
+  }
+
   @NonNull
   private static String _getReason (@NonNull final RuntimeException ex)
   {
@@ -184,7 +202,7 @@ public final class IngestService
           LOGGER.warn ("Source '" +
                        sSourceID +
                        "' sent the item '" +
-                       aItem.getItemID () +
+                       getLogSafe (aItem.getItemID ()) +
                        "' again - the stored item could not be read");
         else
         {
@@ -193,13 +211,13 @@ public final class IngestService
             LOGGER.warn ("Source '" +
                          sSourceID +
                          "' sent the item '" +
-                         aItem.getItemID () +
+                         getLogSafe (aItem.getItemID ()) +
                          "' again - identical content");
           else
             LOGGER.warn ("Source '" +
                          sSourceID +
                          "' sent the item '" +
-                         aItem.getItemID () +
+                         getLogSafe (aItem.getItemID ()) +
                          "' again with different content in the fields " +
                          StringImplode.getImploded (", ", aDiffs) +
                          " - the first stored version is kept");
@@ -249,7 +267,7 @@ public final class IngestService
     // Check 3: the source ID is the one of the token
     if (!sEnvSourceID.equals (sSourceID))
     {
-      LOGGER.warn ("Source '" + sSourceID + "' submitted an envelope for the source ID '" + sEnvSourceID + "'");
+      LOGGER.warn ("Source '" + sSourceID + "' submitted an envelope for the source ID '" + getLogSafe (sEnvSourceID) + "'");
       return IngestResult.createError (403,
                                        "The source ID '" + sEnvSourceID + "' does not belong to the provided token");
     }
@@ -355,7 +373,7 @@ public final class IngestService
                                                                      aItem.getDocTypeIDValue ()))
       {
         LOGGER.warn ("Skipping the item '" +
-                     aItemWithID.getItemID () +
+                     getLogSafe (aItemWithID.getItemID ()) +
                      "' of source '" +
                      sSourceID +
                      "', as the document type is not eligible for reporting (" +

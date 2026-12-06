@@ -66,6 +66,8 @@ public final class PhossAPSendingProfile implements IReportSendingProfile
 {
   /** The value of <code>custom1</code> of every submitted transaction (Q33) */
   public static final String CUSTOM1 = "peppol-reporting-collector";
+  /** The maximum number of characters read from a response of the phoss AP */
+  public static final int MAX_RESPONSE_LENGTH = 10 * 1024 * 1024;
   /**
    * The default response timeout: the submit sends synchronously via AS4. It is shorter than the
    * default lease of a run.
@@ -124,6 +126,12 @@ public final class PhossAPSendingProfile implements IReportSendingProfile
     m_aHCS.setUserAgent ("peppol-reporting-collector/" + CCollectorVersion.BUILD_VERSION);
     // Keys "<prefix>http.*" overwrite the defaults
     HttpClientSettingsConfig.assignConfigValues (m_aHCS, aConfig, sKeyPrefix);
+    // Never follow a redirect: the API token would be sent along, also to another host
+    m_aHCS.setFollowRedirects (false);
+    if (!sURL.regionMatches (true, 0, "https://", 0, 8))
+      LOGGER.warn ("The URL '" +
+                   sURL +
+                   "' of the phoss AP does not use HTTPS - the API token is sent unencrypted; use this only within a protected network");
 
     m_sBaseURL = StringHelper.trimEndRepeatedly (sURL, '/');
     m_sToken = sToken;
@@ -170,7 +178,8 @@ public final class PhossAPSendingProfile implements IReportSendingProfile
     aRequest.setHeader (HEADER_TOKEN, m_sToken);
     final HttpClientResponseHandler <HttpAnswer> aHandler = aResponse -> {
       final HttpEntity aEntity = aResponse.getEntity ();
-      final String sBody = aEntity == null ? "" : EntityUtils.toString (aEntity, StandardCharsets.UTF_8);
+      // Limited, so that a misbehaving AP cannot exhaust the memory
+      final String sBody = aEntity == null ? "" : EntityUtils.toString (aEntity, StandardCharsets.UTF_8, MAX_RESPONSE_LENGTH);
       return new HttpAnswer (aResponse.getCode (), sBody);
     };
     try (final HttpClientManager aHttpClientMgr = HttpClientManager.create (m_aHCS))

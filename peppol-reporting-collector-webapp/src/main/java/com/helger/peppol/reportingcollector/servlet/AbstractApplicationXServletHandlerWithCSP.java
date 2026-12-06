@@ -83,6 +83,8 @@ public abstract class AbstractApplicationXServletHandlerWithCSP extends Abstract
     aUnifiedResponse.addCustomResponseHeader (m_eCSPMode.isReportingOnly () ? CHttpHeader.CONTENT_SECURITY_POLICY_REPORT_ONLY
                                                                             : CHttpHeader.CONTENT_SECURITY_POLICY,
                                               aPolicy.getAsString ());
+    // The pages show personal and secret data (e.g. a token once): never cache them
+    aUnifiedResponse.disableCaching ();
 
     super.handleRequest (aRequestScope, aUnifiedResponse);
   }

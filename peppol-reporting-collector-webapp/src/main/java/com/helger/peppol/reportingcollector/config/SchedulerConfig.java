@@ -33,6 +33,7 @@ import org.springframework.scheduling.config.FixedDelayTask;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 
 import com.helger.peppol.reportingcollector.db.CollectorDBManager;
+import com.helger.peppol.reportingcollector.run.ItemRetention;
 import com.helger.peppol.reportingcollector.run.MonthlyRunTrigger;
 import com.helger.peppol.reportingcollector.run.ReportCreator;
 import com.helger.peppol.reportingcollector.run.ReportHandOver;
@@ -53,6 +54,9 @@ import com.helger.scope.mgr.ScopeManager;
 @EnableScheduling
 public class SchedulerConfig implements SchedulingConfigurer, DisposableBean
 {
+  /** The pause between two passes of the retention job */
+  public static final Duration RETENTION_INTERVAL = Duration.ofHours (1);
+
   private static final Logger LOGGER = LoggerFactory.getLogger (SchedulerConfig.class);
 
   // Extends the leases while a step runs; daemon threads, so that it never blocks the shutdown
@@ -90,6 +94,25 @@ public class SchedulerConfig implements SchedulingConfigurer, DisposableBean
     {
       // Keep the trigger alive
       LOGGER.error ("The monthly trigger failed", ex);
+    }
+  }
+
+  private static void _runRetention ()
+  {
+    if (!_isApplicationInitialised ("the retention job"))
+      return;
+
+    try
+    {
+      new ItemRetention (CollectorDBManager.getItemMgr (),
+                         CollectorDBManager.getRunMgr (),
+                         Clock.systemUTC (),
+                         CollectorConfig.getRetentionItemMonths ()).deleteExpiredItems ();
+    }
+    catch (final RuntimeException ex)
+    {
+      // Keep the job alive
+      LOGGER.error ("The retention job failed", ex);
     }
   }
 
@@ -150,6 +173,20 @@ public class SchedulerConfig implements SchedulingConfigurer, DisposableBean
     }
     else
       LOGGER.info ("The monthly trigger is disabled per configuration - the runs are only created by operators");
+
+    final int nItemMonths = CollectorConfig.getRetentionItemMonths ();
+    if (nItemMonths > 0)
+    {
+      LOGGER.info ("Deleting the items of a period " +
+                   nItemMonths +
+                   " months after both reports were handed over, checked every " +
+                   RETENTION_INTERVAL);
+      aTaskRegistrar.addFixedDelayTask (new FixedDelayTask (SchedulerConfig::_runRetention,
+                                                            RETENTION_INTERVAL,
+                                                            aInterval));
+    }
+    else
+      LOGGER.info ("The deletion of old items is disabled per configuration");
 
     if (CollectorConfig.isWorkerEnabled ())
     {

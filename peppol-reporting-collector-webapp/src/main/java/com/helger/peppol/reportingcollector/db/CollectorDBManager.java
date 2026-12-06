@@ -82,6 +82,14 @@ public final class CollectorDBManager extends AbstractGlobalSingleton
     return getGlobalSingleton (CollectorDBManager.class);
   }
 
+  /**
+   * @return <code>true</code> if the database answers a trivial query now (readiness check).
+   */
+  public static boolean isDatabaseReachable ()
+  {
+    return getInstance ().m_aDatabase.isReachable ();
+  }
+
   @NonNull
   public static ISourceManager getSourceMgr ()
   {

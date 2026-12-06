@@ -131,6 +131,14 @@ public final class CollectorJdbcDatabase implements AutoCloseable
            "'";
   }
 
+  /**
+   * @return <code>true</code> if the database answers a trivial query now.
+   */
+  public boolean isReachable ()
+  {
+    return _newExecutor ().queryCount ("SELECT 1") == 1;
+  }
+
   @NonNull
   public ISourceManager getSourceMgr ()
   {

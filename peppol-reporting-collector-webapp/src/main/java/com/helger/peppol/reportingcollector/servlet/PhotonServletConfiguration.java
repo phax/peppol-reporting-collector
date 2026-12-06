@@ -16,6 +16,8 @@
  */
 package com.helger.peppol.reportingcollector.servlet;
 
+import java.util.List;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.web.error.ErrorPage;
@@ -30,6 +32,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 
 import com.helger.base.string.StringHelper;
+import com.helger.base.string.StringImplode;
 import com.helger.photon.bootstrap5.stub.init.PhotonStubServletInitializer;
 
 import jakarta.servlet.Servlet;
@@ -51,6 +54,16 @@ public class PhotonServletConfiguration
 {
   private static final Logger LOGGER = LoggerFactory.getLogger (PhotonServletConfiguration.class);
 
+  /**
+   * The ph-oton stub servlets that are not registered: "/api/*" belongs to the ingest API (Spring
+   * MVC); the user upload and user stream would let anybody upload and serve files (e.g. an SVG with
+   * a script) without login; the go servlet has no mappings in the application.
+   */
+  public static final List <String> DISABLED_STUB_SERVLETS = List.of (PhotonStubServletInitializer.SERVLET_NAME_API,
+                                                                                            PhotonStubServletInitializer.SERVLET_NAME_USER_UPLOAD,
+                                                                                            PhotonStubServletInitializer.SERVLET_NAME_USER_STREAM,
+                                                                                            PhotonStubServletInitializer.SERVLET_NAME_GO);
+
   @Bean
   @Order (Ordered.HIGHEST_PRECEDENCE)
   public ServletListenerRegistrationBean <AppWebAppListener> appWebAppListener ()
@@ -63,19 +76,18 @@ public class PhotonServletConfiguration
   public ServletContextInitializer photonStubServletInitializer ()
   {
     return aSC -> {
-      // The path /api/* belongs to the ingest API (Spring MVC); the application has no ph-oton API
       final String sDisabled = aSC.getInitParameter (PhotonStubServletInitializer.INIT_PARAMETER_DISABLED_SERVLETS);
       if (StringHelper.isEmpty (sDisabled))
         aSC.setInitParameter (PhotonStubServletInitializer.INIT_PARAMETER_DISABLED_SERVLETS,
-                              PhotonStubServletInitializer.SERVLET_NAME_API);
+                              StringImplode.getImploded (',', DISABLED_STUB_SERVLETS));
       else
-        if (!PhotonStubServletInitializer.getDisabledServletNames (aSC)
-                                         .contains (PhotonStubServletInitializer.SERVLET_NAME_API))
-          throw new IllegalStateException ("The context parameter '" +
-                                           PhotonStubServletInitializer.INIT_PARAMETER_DISABLED_SERVLETS +
-                                           "' must contain '" +
-                                           PhotonStubServletInitializer.SERVLET_NAME_API +
-                                           "', because /api/* is the path of the ingest API");
+        for (final String sName : DISABLED_STUB_SERVLETS)
+          if (!PhotonStubServletInitializer.getDisabledServletNames (aSC).contains (sName))
+            throw new IllegalStateException ("The context parameter '" +
+                                             PhotonStubServletInitializer.INIT_PARAMETER_DISABLED_SERVLETS +
+                                             "' must contain '" +
+                                             sName +
+                                             "'");
       LOGGER.info ("Registering the ph-oton stub servlets via Spring Boot");
       PhotonStubServletInitializer.registerServlets (aSC);
     };
@@ -97,7 +109,8 @@ public class PhotonServletConfiguration
   public FilterRegistrationBean <SecureLoginFilter> secureLoginFilter ()
   {
     final FilterRegistrationBean <SecureLoginFilter> ret = new FilterRegistrationBean <> (new SecureLoginFilter ());
-    ret.addUrlPatterns ("/secure/*", "/secureajax/*", "/secureaction/*");
+    // "/ajax/*" serves the Ajax functions of the ph-oton pages, e.g. of the statistics page
+    ret.addUrlPatterns ("/secure/*", "/secureajax/*", "/secureaction/*", "/ajax/*");
     return ret;
   }
 
@@ -128,9 +141,11 @@ public class PhotonServletConfiguration
       // The empty pattern is the exact match of the context root
       _addServlet (aSC, "AppRootServlet", AppRootServlet.class, "");
       _addServlet (aSC, "AppErrorServlet", AppErrorServlet.class, "/error/*");
-      _addServlet (aSC, "CSPReportingServlet", CSPReportingServlet.class, CSPReportingServlet.SERVLET_DEFAULT_PATH);
+      // The CSPReportingServlet is not registered: the pages use ECSPMode.CSP_ON, which sends no report
+      // URI, and the servlet reads request bodies without a size limit
       // Health check: no login required
       _addServlet (aSC, "PingPongServlet", PingPongServlet.class, PingPongServlet.SERVLET_DEFAULT_PATH);
+      _addServlet (aSC, "ReadyServlet", ReadyServlet.class, ReadyServlet.SERVLET_DEFAULT_PATH);
     };
   }
 

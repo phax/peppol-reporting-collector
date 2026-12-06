@@ -26,8 +26,13 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import org.junit.jupiter.api.Test;
+
+import com.helger.base.concurrent.ThreadHelper;
 
 /**
  * Phase 0 smoke test: the ph-oton parts are wired into the embedded servlet container, and the
@@ -81,6 +86,84 @@ public final class PhotonServletConfigurationTest extends AbstractWebAppTest
   }
 
   @Test
+  public void testReadyNeedsNoLoginAndDisclosesNothing () throws Exception
+  {
+    final HttpResponse <String> aResp = get (createClient (), "/ready");
+    assertEquals (200, aResp.statusCode ());
+    assertEquals ("{\"ready\":true}", aResp.body ());
+    assertTrue (aResp.headers ().firstValue ("Content-Type").orElse ("").startsWith ("application/json"));
+    assertTrue (aResp.headers ().firstValue ("Cache-Control").orElse ("").contains ("no-cache"));
+  }
+
+  @Test
+  public void testAppReadiness ()
+  {
+    assertTrue (AppReadiness.areAllChecksSuccessful ());
+    assertTrue (AppReadiness.isReady ());
+    // A check that takes too long or fails means "not ready"
+    final ExecutorService aExecutor = Executors.newCachedThreadPool ();
+    try
+    {
+      assertFalse (AppReadiness.runWithTimeout (aExecutor, () -> {
+        ThreadHelper.sleep (Duration.ofSeconds (2));
+        return Boolean.TRUE;
+      }, Duration.ofMillis (100)));
+      assertFalse (AppReadiness.runWithTimeout (aExecutor, () -> {
+        throw new IllegalStateException ("test");
+      }, Duration.ofSeconds (1)));
+      assertTrue (AppReadiness.runWithTimeout (aExecutor, () -> Boolean.TRUE, Duration.ofSeconds (1)));
+    }
+    finally
+    {
+      aExecutor.shutdownNow ();
+    }
+  }
+
+  /**
+   * An unknown path is answered with 404, or with a redirect to the error page of the UI that names
+   * the 404.
+   */
+  private static void _assertNotFound (final HttpResponse <String> aResp)
+  {
+    final String sLocation = aResp.headers ().firstValue ("Location").orElse ("");
+    assertTrue (aResp.statusCode () == 404 || aResp.statusCode () == 302 && sLocation.contains ("httpStatusCode=404"),
+                aResp.uri () + ": " + aResp.statusCode () + " " + sLocation);
+  }
+
+  @Test
+  public void testDisabledStubServlets () throws Exception
+  {
+    final HttpClient aClient = createClient ();
+    // No upload and no download of user files, no go servlet, no CSP reporting
+    final HttpResponse <String> aUpload = aClient.send (HttpRequest.newBuilder (URI.create ("http://localhost:" +
+                                                                                           getPort () +
+                                                                                           "/userUpload"))
+                                                                  .header ("Content-Type",
+                                                                           "multipart/form-data; boundary=x")
+                                                                  .POST (HttpRequest.BodyPublishers.ofString ("--x--\r\n"))
+                                                                  .build (),
+                                                       HttpResponse.BodyHandlers.ofString ());
+    _assertNotFound (aUpload);
+    for (final String sPath : new String [] { "/user/x/1.svg", "/go/x", "/cspreporting" })
+      _assertNotFound (get (aClient, sPath));
+
+    // Ajax functions need a login
+    final HttpResponse <String> aAjax = get (aClient, "/ajax/fun1");
+    assertTrue (aAjax.body ().contains ("validate-login-credentials"), aAjax.body ());
+  }
+
+  @Test
+  public void testPagesAreNotCachedAndCookieIsSameSite () throws Exception
+  {
+    final HttpResponse <String> aResp = get (createClient (), "/public");
+    assertTrue (aResp.headers ().firstValue ("Cache-Control").orElse ("").contains ("no-store"),
+                aResp.headers ().toString ());
+    for (final String sCookie : aResp.headers ().allValues ("Set-Cookie"))
+      if (sCookie.startsWith ("JSESSIONID"))
+        assertTrue (sCookie.contains ("SameSite=Lax"), sCookie);
+  }
+
+  @Test
   public void testPingOnlyAnswersGet () throws Exception
   {
     final HttpClient aClient = createClient ();
@@ -102,6 +185,7 @@ public final class PhotonServletConfigurationTest extends AbstractWebAppTest
   {
     final HttpClient aClient = createClient ();
     for (final String sPath : new String [] { "/ping",
+                                              "/ready",
                                               "/public",
                                               "/secure",
                                               "/stream/css/default.min.css",

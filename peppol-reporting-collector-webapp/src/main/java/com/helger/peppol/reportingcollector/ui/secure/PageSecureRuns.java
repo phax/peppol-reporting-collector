@@ -435,15 +435,18 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
                                                  .setCtrl (RunUIHelper.getDT (aSelectedObject.getCompletedDT ())));
     aNodeList.addChild (aForm);
 
-    // The stored report and sending report
-    if (aSelectedObject.getReportID () != null)
+    // The stored report and sending report: for operators only (ADR 0005)
+    final boolean bOperator = SecurityHelper.hasCurrentUserRole (CApp.ROLE_OPERATOR_ID);
+    if (!bOperator && (aSelectedObject.getReportID () != null || aSelectedObject.getSendingReportID () != null))
+      aNodeList.addChild (info ("The report and the sending report are shown to operators only."));
+    if (bOperator && aSelectedObject.getReportID () != null)
     {
       final PeppolReportData aReport = CollectorDBManager.getReportStorageReader ()
                                                          .getPeppolReport (aSelectedObject.getReportID ());
       aNodeList.addChild (h3 ("Report"));
       aNodeList.addChild (_getStoredContent (aReport == null ? null : aReport.getReportXMLString (), "report"));
     }
-    if (aSelectedObject.getSendingReportID () != null)
+    if (bOperator && aSelectedObject.getSendingReportID () != null)
     {
       final PeppolReportSendingReportData aSendingReport = CollectorDBManager.getReportStorageReader ()
                                                                              .getPeppolReportingSendingReport (aSelectedObject.getSendingReportID ());

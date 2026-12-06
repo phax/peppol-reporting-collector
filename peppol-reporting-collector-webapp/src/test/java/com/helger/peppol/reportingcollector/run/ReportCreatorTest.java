@@ -260,6 +260,11 @@ public final class ReportCreatorTest
         return OffsetDateTime.parse ("2026-12-01T00:00:00Z");
       }
 
+      public long deleteItems (final LocalDate aStartDateIncl, final LocalDate aEndDateIncl)
+      {
+        throw new UnsupportedOperationException ();
+      }
+
       public long getItemCountReceivedAfter (final LocalDate aStartDateIncl,
                                              final LocalDate aEndDateIncl,
                                              final OffsetDateTime aReceivedAfterExcl)

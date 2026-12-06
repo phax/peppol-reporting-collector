@@ -63,6 +63,8 @@ public abstract class AbstractWebAppTest
       System.setProperty ("peppol.collector.worker.enabled", "false");
       // The tests create the runs themselves
       System.setProperty ("peppol.collector.schedule.enabled", "false");
+      // The database of the web application tests is kept; nothing is deleted by the retention job
+      System.setProperty ("peppol.collector.retention.item-months", "0");
     }
     catch (final IOException ex)
     {

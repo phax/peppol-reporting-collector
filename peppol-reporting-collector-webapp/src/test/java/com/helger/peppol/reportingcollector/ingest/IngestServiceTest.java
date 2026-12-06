@@ -175,6 +175,15 @@ public final class IngestServiceTest
   }
 
   @Test
+  public void testLogSafe ()
+  {
+    assertEquals ("null", IngestService.getLogSafe (null));
+    assertEquals ("item-1", IngestService.getLogSafe ("item-1"));
+    assertEquals ("a??FORGED", IngestService.getLogSafe ("a\r\nFORGED"));
+    assertEquals ("tab?end", IngestService.getLogSafe ("tab\tend"));
+  }
+
+  @Test
   public void testAcceptAndDuplicates ()
   {
     final IngestService aService = _createService ();
@@ -365,6 +374,11 @@ public final class IngestServiceTest
       }
 
       public OffsetDateTime getMaxReceivedDT (final LocalDate aStartDateIncl, final LocalDate aEndDateIncl)
+      {
+        throw new UnsupportedOperationException ();
+      }
+
+      public long deleteItems (final LocalDate aStartDateIncl, final LocalDate aEndDateIncl)
       {
         throw new UnsupportedOperationException ();
       }

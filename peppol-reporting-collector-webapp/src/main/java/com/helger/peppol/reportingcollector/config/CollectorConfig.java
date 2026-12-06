@@ -78,6 +78,8 @@ public final class CollectorConfig
   public static final ZoneId DEFAULT_SCHEDULE_TIME_ZONE = ZoneOffset.UTC;
   public static final Duration DEFAULT_COMPLETENESS_MAX_SILENCE = Duration.ofDays (7);
   public static final int DEFAULT_SENDING_ALERT_AFTER = 5;
+  public static final Duration DEFAULT_READY_TIMEOUT = Duration.ofSeconds (2);
+  public static final int DEFAULT_RETENTION_ITEM_MONTHS = 13;
 
   private CollectorConfig ()
   {}
@@ -455,6 +457,26 @@ public final class CollectorConfig
   public static int getSendingAlertAfter ()
   {
     return _getIntInRange ("peppol.collector.sending.alert-after", 1, Integer.MAX_VALUE, DEFAULT_SENDING_ALERT_AFTER);
+  }
+
+  /**
+   * @return The time limit of the readiness check <code>/ready</code>; a check that takes longer
+   *         answers "not ready". Defaults to 2 seconds.
+   */
+  @NonNull
+  public static Duration getReadyTimeout ()
+  {
+    return _getPositiveDuration ("peppol.collector.ready.timeout", DEFAULT_READY_TIMEOUT);
+  }
+
+  /**
+   * @return The number of months after the hand-over of both reports of a period after which its
+   *         items are deleted (ADR 0006); 0 disables the deletion. Defaults to
+   *         {@value #DEFAULT_RETENTION_ITEM_MONTHS}.
+   */
+  public static int getRetentionItemMonths ()
+  {
+    return _getIntInRange ("peppol.collector.retention.item-months", 0, 1200, DEFAULT_RETENTION_ITEM_MONTHS);
   }
 
   private static final class DefaultInstanceIDHolder

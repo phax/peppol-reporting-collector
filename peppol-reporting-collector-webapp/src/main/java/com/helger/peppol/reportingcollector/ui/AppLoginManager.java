@@ -16,8 +16,13 @@
  */
 package com.helger.peppol.reportingcollector.ui;
 
+import java.time.Duration;
+
+import org.jspecify.annotations.NonNull;
+
 import com.helger.peppol.reportingcollector.config.CApp;
 import com.helger.photon.bootstrap5.uictrls.ext.BootstrapLoginManager;
+import com.helger.web.scope.IRequestWebScopeWithoutResponse;
 
 /**
  * The login manager of the secure application.
@@ -26,9 +31,27 @@ import com.helger.photon.bootstrap5.uictrls.ext.BootstrapLoginManager;
  */
 public final class AppLoginManager extends BootstrapLoginManager
 {
+  /** The waiting time after a failed login, multiplied with the number of consecutive failures */
+  public static final Duration FAILED_LOGIN_WAITING_TIME = Duration.ofSeconds (1);
+
   public AppLoginManager ()
   {
     super (CApp.getApplicationTitle () + " - Login");
     setRequiredRoleIDs (CApp.REQUIRED_ROLE_IDS_VIEWER);
+    // Every consecutive failed login of a user (or of an IP address for an unknown user) waits one
+    // second longer
+    setFailedLoginWaitingTime (FAILED_LOGIN_WAITING_TIME);
+  }
+
+  /**
+   * The per-IP throttling of failed logins uses the transport level address only. The forwarding
+   * headers are set by the client and would let an attacker choose a new address for every try.
+   * Behind a trusted proxy, <code>server.forward-headers-strategy=native</code> makes the servlet
+   * container set the client address from the proxy headers.
+   */
+  @Override
+  protected String getRemoteAddressForThrottling (@NonNull final IRequestWebScopeWithoutResponse aRequestScope)
+  {
+    return aRequestScope.getRemoteAddr ();
   }
 }
