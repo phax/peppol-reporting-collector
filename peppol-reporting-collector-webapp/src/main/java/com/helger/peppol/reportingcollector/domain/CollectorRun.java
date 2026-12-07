@@ -28,6 +28,7 @@ import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.id.IHasID;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.peppol.reportingcollector.api.spi.EReportDeliveryStatus;
+import com.helger.peppol.reportingcollector.api.spi.ReportRunInfo;
 import com.helger.peppol.reportingsupport.EPeppolReportType;
 
 /**
@@ -151,6 +152,16 @@ public final class CollectorRun implements IHasID <String>
   public int getGeneration ()
   {
     return m_nGeneration;
+  }
+
+  /**
+   * @return The identification of this run for the notification and lifecycle SPIs. Never
+   *         <code>null</code>.
+   */
+  @NonNull
+  public ReportRunInfo getAsRunInfo ()
+  {
+    return new ReportRunInfo (m_nID, m_eReportType.getID (), m_aPeriod, m_nGeneration);
   }
 
   /**

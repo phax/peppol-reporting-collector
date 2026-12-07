@@ -17,7 +17,10 @@
 package com.helger.peppol.reportingcollector.ingest;
 
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.Map;
 import java.util.Objects;
 
 import org.jspecify.annotations.NonNull;
@@ -29,11 +32,15 @@ import com.helger.annotation.Nonempty;
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.annotation.style.VisibleForTesting;
 import com.helger.base.enforce.ValueEnforcer;
+import com.helger.base.numeric.mutable.MutableInt;
 import com.helger.base.string.StringHelper;
 import com.helger.base.string.StringImplode;
 import com.helger.collection.commons.CommonsArrayList;
+import com.helger.collection.commons.CommonsHashMap;
+import com.helger.collection.commons.CommonsHashSet;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.collection.commons.ICommonsMap;
+import com.helger.collection.commons.ICommonsSet;
 import com.helger.json.IJson;
 import com.helger.json.IJsonArray;
 import com.helger.json.IJsonObject;
@@ -48,11 +55,16 @@ import com.helger.peppol.reporting.api.envelope.PeppolReportingRejectedItem;
 import com.helger.peppol.reporting.api.envelope.PeppolReportingSubmissionResponse;
 import com.helger.peppol.reportingcollector.db.CollectorDBException;
 import com.helger.peppol.reportingcollector.db.IItemManager;
+import com.helger.peppol.reportingcollector.db.IRunManager;
 import com.helger.peppol.reportingcollector.db.ISourceManager;
 import com.helger.peppol.reportingcollector.db.StoreItemsResult;
 import com.helger.peppol.reportingcollector.domain.CollectorItem;
+import com.helger.peppol.reportingcollector.domain.CollectorRun;
 import com.helger.peppol.reportingcollector.domain.CollectorSource;
 import com.helger.peppol.reportingcollector.domain.SourceTokenHelper;
+import com.helger.peppol.reportingcollector.notification.CollectorNotificationManager;
+import com.helger.peppol.reportingcollector.run.RunPlanningHelper;
+import com.helger.peppol.reportingsupport.EPeppolReportType;
 import com.helger.peppolid.CIdentifier;
 
 /**
@@ -68,6 +80,7 @@ public final class IngestService
 
   private final ISourceManager m_aSourceMgr;
   private final IItemManager m_aItemMgr;
+  private final IRunManager m_aRunMgr;
   private final String m_sSeatID;
 
   /**
@@ -75,18 +88,23 @@ public final class IngestService
    *        The source manager. May not be <code>null</code>.
    * @param aItemMgr
    *        The item manager. May not be <code>null</code>.
+   * @param aRunMgr
+   *        The run manager, to find late items. May not be <code>null</code>.
    * @param sSeatID
    *        The configured Seat ID of the deployment. May neither be <code>null</code> nor empty.
    */
   public IngestService (@NonNull final ISourceManager aSourceMgr,
                         @NonNull final IItemManager aItemMgr,
+                        @NonNull final IRunManager aRunMgr,
                         @NonNull @Nonempty final String sSeatID)
   {
     ValueEnforcer.notNull (aSourceMgr, "SourceMgr");
     ValueEnforcer.notNull (aItemMgr, "ItemMgr");
+    ValueEnforcer.notNull (aRunMgr, "RunMgr");
     ValueEnforcer.notEmpty (sSeatID, "SeatID");
     m_aSourceMgr = aSourceMgr;
     m_aItemMgr = aItemMgr;
+    m_aRunMgr = aRunMgr;
     m_sSeatID = sSeatID;
   }
 
@@ -223,6 +241,47 @@ public final class IngestService
                          " - the first stored version is kept");
         }
       }
+  }
+
+
+  /**
+   * Notify the items just stored that belong to a period whose latest report was already created,
+   * while a replacement is still possible (ADR 0011).
+   */
+  private void _notifyLateItems (@NonNull final String sSourceID,
+                                 @NonNull final ICommonsList <CollectorItem> aToStore,
+                                 @NonNull final ICommonsList <String> aDuplicateItemIDs)
+  {
+    final ICommonsSet <String> aDuplicates = new CommonsHashSet <> (aDuplicateItemIDs);
+    final ICommonsMap <YearMonth, MutableInt> aCountPerPeriod = new CommonsHashMap <> ();
+    for (final CollectorItem aItem : aToStore)
+      if (!aDuplicates.contains (aItem.getItemID ()))
+        aCountPerPeriod.computeIfAbsent (YearMonth.from (aItem.getItem ().getExchangeDTUTC ()), k -> new MutableInt (0))
+                       .inc ();
+
+    final OffsetDateTime aNow = OffsetDateTime.now (ZoneOffset.UTC);
+    for (final Map.Entry <YearMonth, MutableInt> aEntry : aCountPerPeriod.entrySet ())
+    {
+      final YearMonth aPeriod = aEntry.getKey ();
+      if (!RunPlanningHelper.isBeforeDeadline (aPeriod, aNow))
+        continue;
+
+      // Only the latest generation of each report type counts
+      final ICommonsMap <EPeppolReportType, CollectorRun> aLatestRuns = new CommonsHashMap <> ();
+      for (final CollectorRun aRun : m_aRunMgr.getAllRunsOfPeriod (aPeriod))
+      {
+        final CollectorRun aOther = aLatestRuns.get (aRun.getReportType ());
+        if (aOther == null || aRun.getGeneration () > aOther.getGeneration ())
+          aLatestRuns.put (aRun.getReportType (), aRun);
+      }
+      for (final CollectorRun aRun : aLatestRuns.values ())
+        if (aRun.getReportID () != null)
+          CollectorNotificationManager.getNotifier ()
+                                      .onLateItems (aRun.getAsRunInfo (),
+                                                    sSourceID,
+                                                    aEntry.getValue ().intValue (),
+                                                    RunPlanningHelper.getDeadlineEnd (aPeriod));
+    }
   }
 
   @NonNull
@@ -402,6 +461,22 @@ public final class IngestService
       _logDuplicates (sSourceID, aToStore, aDuplicateItemIDs);
     if (m_aSourceMgr.updateLastSubmission (sSourceID, nAccepted > 0 ? aMaxExchangeDT : null).isUnchanged ())
       LOGGER.warn ("Failed to remember the last submission of source '" + sSourceID + "'");
+
+    CollectorNotificationManager.getLifecycle ()
+                                .onEnvelopeStored (sSourceID,
+                                                   nAccepted,
+                                                   aDuplicateItemIDs.size (),
+                                                   aItems.size () - aToStore.size ());
+    if (nAccepted > 0 && CollectorNotificationManager.hasNotificationHandlers ())
+      try
+      {
+        _notifyLateItems (sSourceID, aToStore, aDuplicateItemIDs);
+      }
+      catch (final CollectorDBException ex)
+      {
+        // The items are stored - the submission is accepted all the same
+        LOGGER.warn ("Failed to find the late items of the envelope of source '" + sSourceID + "': " + ex.getMessage ());
+      }
 
     if (LOGGER.isDebugEnabled ())
       LOGGER.debug ("Source '" +

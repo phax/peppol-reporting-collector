@@ -33,6 +33,7 @@ import org.springframework.scheduling.config.FixedDelayTask;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 
 import com.helger.peppol.reportingcollector.db.CollectorDBManager;
+import com.helger.peppol.reportingcollector.notification.SourceSilenceCheck;
 import com.helger.peppol.reportingcollector.run.ItemRetention;
 import com.helger.peppol.reportingcollector.run.MonthlyRunTrigger;
 import com.helger.peppol.reportingcollector.run.ReportCreator;
@@ -43,7 +44,8 @@ import com.helger.peppol.reportingcollector.sending.CollectorSendingManager;
 import com.helger.scope.mgr.ScopeManager;
 
 /**
- * Schedules the monthly trigger and the worker loop that processes the runs (ADR 0010, ADR 0011), as
+ * Schedules the monthly trigger, the worker loop that processes the runs (ADR 0010, ADR 0011), the
+ * retention job and the check for silent sources (ADR 0016), as
  * phoss AP schedules its jobs. Every instance runs them; the unique key of the runs makes the
  * trigger idempotent, and the leases make sure that each run is processed by one instance at a
  * time.
@@ -116,6 +118,24 @@ public class SchedulerConfig implements SchedulingConfigurer, DisposableBean
     }
   }
 
+  private static void _runSilenceCheck ()
+  {
+    if (!_isApplicationInitialised ("the silence check"))
+      return;
+
+    try
+    {
+      new SourceSilenceCheck (CollectorDBManager.getSourceMgr (),
+                              Clock.systemUTC (),
+                              CollectorConfig.getCompletenessMaxSilence ()).notifySilentSources ();
+    }
+    catch (final RuntimeException ex)
+    {
+      // Keep the check alive
+      LOGGER.error ("The silence check failed", ex);
+    }
+  }
+
   private void _runWorkerPass ()
   {
     if (!_isApplicationInitialised ("the worker pass"))
@@ -130,6 +150,7 @@ public class SchedulerConfig implements SchedulingConfigurer, DisposableBean
                                                            .statusMaxAge (CollectorConfig.getSendingStatusMaxAge ())
                                                            .completenessMaxSilence (CollectorConfig.getCompletenessMaxSilence ())
                                                            .completenessBlock (CollectorConfig.isCompletenessBlock ())
+                                                           .sendingAlertAfter (CollectorConfig.getSendingAlertAfter ())
                                                            .build ();
       final RunWorker aWorker = new RunWorker (CollectorDBManager.getRunMgr (),
                                                CollectorDBManager.getSourceMgr (),
@@ -200,6 +221,8 @@ public class SchedulerConfig implements SchedulingConfigurer, DisposableBean
                    (CollectorConfig.isCompletenessBlock () ? "; the build waits for silent sources" : ""));
       // The first pass after one interval, when the application is up
       aTaskRegistrar.addFixedDelayTask (new FixedDelayTask (this::_runWorkerPass, aInterval, aInterval));
+      // Silent sources for the notification handlers (ADR 0016)
+      aTaskRegistrar.addFixedDelayTask (new FixedDelayTask (SchedulerConfig::_runSilenceCheck, aInterval, aInterval));
     }
     else
       LOGGER.info ("The worker loop is disabled per configuration - this instance does not process runs");

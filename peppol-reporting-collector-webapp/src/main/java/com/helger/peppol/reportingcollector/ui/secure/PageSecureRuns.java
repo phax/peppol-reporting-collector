@@ -49,6 +49,7 @@ import com.helger.peppol.reportingcollector.db.CollectorDBManager;
 import com.helger.peppol.reportingcollector.db.IRunManager;
 import com.helger.peppol.reportingcollector.domain.CollectorRun;
 import com.helger.peppol.reportingcollector.domain.ERunState;
+import com.helger.peppol.reportingcollector.notification.CollectorNotificationManager;
 import com.helger.peppol.reportingcollector.run.CompletenessHelper;
 import com.helger.peppol.reportingcollector.run.RunPlanningHelper;
 import com.helger.peppol.reportingcollector.sending.CollectorSendingManager;
@@ -576,6 +577,7 @@ public final class PageSecureRuns extends AbstractBootstrapWebPageForm <Collecto
                        " generation " +
                        nGeneration +
                        (bHold ? " (hold)" : ""));
+          CollectorNotificationManager.notifyRunCreated (aRunMgr, aPeriod, eReportType, nGeneration, sUserID);
           aCreated.add (RunUIHelper.getReportTypeName (eReportType) + " generation " + nGeneration);
         }
       }

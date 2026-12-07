@@ -137,6 +137,7 @@ public class IngestController
 
     final IngestService aService = new IngestService (CollectorDBManager.getSourceMgr (),
                                                       CollectorDBManager.getItemMgr (),
+                                                      CollectorDBManager.getRunMgr (),
                                                       sSeatID);
     final IngestResult aResult = aService.ingest (aRequest.getHeader (HEADER_X_TOKEN),
                                                   new String (aBody, StandardCharsets.UTF_8));

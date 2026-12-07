@@ -133,4 +133,20 @@ public interface ISourceManager
    */
   @NonNull
   EChange updateLastSubmission (@Nullable String sSourceID, @Nullable OffsetDateTime aMaxExchangeDT);
+
+  /**
+   * Remember that the notification handlers were told that the source is silent. The update is
+   * only made if the source is enabled, is silent (last submission before the provided limit, or
+   * none) and was not notified since its last submission - so that exactly one instance notifies.
+   * The next submission resets it, and so does enabling a disabled source.
+   *
+   * @param sSourceID
+   *        The source ID. May be <code>null</code>.
+   * @param aSilentBefore
+   *        A source whose last submission is before this time is silent. May not be
+   *        <code>null</code>.
+   * @return {@link EChange#CHANGED} if the caller has to notify.
+   */
+  @NonNull
+  EChange markSilenceNotified (@Nullable String sSourceID, @NonNull OffsetDateTime aSilentBefore);
 }

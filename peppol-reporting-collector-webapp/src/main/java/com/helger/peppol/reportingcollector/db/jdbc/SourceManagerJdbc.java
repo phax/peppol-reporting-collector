@@ -187,9 +187,11 @@ public class SourceManagerJdbc extends AbstractCollectorJdbcManager implements I
                           () -> "DisplayName is longer than " + CollectorSource.MAX_LEN_DISPLAY_NAME + " characters");
     if (StringHelper.isEmpty (sSourceID))
       return EChange.UNCHANGED;
+    // A source that is enabled again is notified again when it is silent; the reset comes first,
+    // because MySQL uses the new value of a column assigned before
     return _update (sSourceID,
                     "update the settings",
-                    "display_name=?, enabled=?",
+                    "silence_notified_dt=CASE WHEN enabled THEN silence_notified_dt ELSE NULL END, display_name=?, enabled=?",
                     null,
                     sDisplayName,
                     Boolean.valueOf (bEnabled));
@@ -227,14 +229,36 @@ public class SourceManagerJdbc extends AbstractCollectorJdbcManager implements I
     if (StringHelper.isEmpty (sSourceID))
       return EChange.UNCHANGED;
     if (aMaxExchangeDT == null)
-      return _update (sSourceID, "update the last submission", "last_submission_dt=?", null, toDB (now ()));
+      return _update (sSourceID,
+                      "update the last submission",
+                      "last_submission_dt=?, silence_notified_dt=NULL",
+                      null,
+                      toDB (now ()));
     // The exchange date time only moves forward
     return _update (sSourceID,
                     "update the last submission",
-                    "last_submission_dt=?, last_exchange_dt=CASE WHEN last_exchange_dt IS NULL OR last_exchange_dt<? THEN ? ELSE last_exchange_dt END",
+                    "last_submission_dt=?, silence_notified_dt=NULL, last_exchange_dt=CASE WHEN last_exchange_dt IS NULL OR last_exchange_dt<? THEN ? ELSE last_exchange_dt END",
                     null,
                     toDB (now ()),
                     toDB (aMaxExchangeDT),
                     toDB (aMaxExchangeDT));
+  }
+
+  @NonNull
+  public EChange markSilenceNotified (@Nullable final String sSourceID, @NonNull final OffsetDateTime aSilentBefore)
+  {
+    ValueEnforcer.notNull (aSilentBefore, "SilentBefore");
+    if (StringHelper.isEmpty (sSourceID))
+      return EChange.UNCHANGED;
+    final Object [] aValues = { toDB (now ()), sSourceID, toDB (aSilentBefore) };
+    final long nUpdated = newExecutor ().insertOrUpdateOrDelete ("UPDATE " +
+                                                                 m_sTableName +
+                                                                 " SET silence_notified_dt=?" +
+                                                                 " WHERE source_id=? AND enabled AND silence_notified_dt IS NULL" +
+                                                                 " AND (last_submission_dt IS NULL OR last_submission_dt<?)",
+                                                                 new ConstantPreparedStatementDataProvider (aValues));
+    if (nUpdated < 0)
+      LOGGER.warn ("Failed to remember the silence notification of source '" + sSourceID + "' - see the preceding log");
+    return EChange.valueOf (nUpdated > 0);
   }
 }

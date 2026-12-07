@@ -23,9 +23,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -48,12 +51,17 @@ import com.helger.peppol.reporting.api.envelope.PeppolReportingEnvelopeJsonHelpe
 import com.helger.peppol.reporting.api.envelope.PeppolReportingSubmissionResponse;
 import com.helger.peppol.reporting.api.envelope.PeppolReportingSubmissionResponseJsonHelper;
 import com.helger.peppol.reportingcollector.db.IItemManager;
+import com.helger.peppol.reportingcollector.db.IRunManager;
 import com.helger.peppol.reportingcollector.db.ISourceManager;
 import com.helger.peppol.reportingcollector.db.StoreItemsResult;
 import com.helger.peppol.reportingcollector.db.jdbc.TestDatabase;
 import com.helger.peppol.reportingcollector.db.jdbc.TestItems;
 import com.helger.peppol.reportingcollector.domain.CollectorItem;
+import com.helger.peppol.reportingcollector.domain.CollectorRun;
+import com.helger.peppol.reportingcollector.domain.ERunState;
 import com.helger.peppol.reportingcollector.domain.SourceTokenHelper;
+import com.helger.peppol.reportingcollector.notification.RecordingHandler;
+import com.helger.peppol.reportingsupport.EPeppolReportType;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -122,6 +130,7 @@ public final class IngestServiceTest
   {
     return new IngestService (s_aTestDB.getDatabase ().getSourceMgr (),
                               s_aTestDB.getDatabase ().getItemMgr (),
+                              s_aTestDB.getDatabase ().getRunMgr (),
                               SEAT_ID);
   }
 
@@ -398,7 +407,10 @@ public final class IngestServiceTest
         throw new UnsupportedOperationException ();
       }
     };
-    final IngestService aService = new IngestService (s_aTestDB.getDatabase ().getSourceMgr (), aFailing, SEAT_ID);
+    final IngestService aService = new IngestService (s_aTestDB.getDatabase ().getSourceMgr (),
+                                                      aFailing,
+                                                      s_aTestDB.getDatabase ().getRunMgr (),
+                                                      SEAT_ID);
     final IngestResult aResult = aService.ingest (TOKEN, _envelope (SOURCE_ID, _item ("f1", EXCHANGE_DT)));
     assertEquals (503, aResult.getStatusCode ());
     assertNull (aResult.getJsonBody ());
@@ -432,5 +444,39 @@ public final class IngestServiceTest
                                                           .build ();
     final ICommonsList <String> aDiffs = IngestService.getDifferingFieldNames (aItem, aOther);
     assertEquals (List.of ("c3id", "c1cc", "enduserid"), aDiffs);
+  }
+
+  @Test
+  public void testNotifications ()
+  {
+    // The current month: its deadline is always ahead
+    final OffsetDateTime aNow = OffsetDateTime.now (ZoneOffset.UTC);
+    final YearMonth aPeriod = YearMonth.from (aNow);
+    final String sRun = "tsr10 " + aPeriod + " 1";
+    final IRunManager aRunMgr = s_aTestDB.getDatabase ().getRunMgr ();
+    try (final RecordingHandler aHandler = RecordingHandler.register ())
+    {
+      _assertAccepted (_createService ().ingest (TOKEN, _envelope (SOURCE_ID, _item ("notify-1", aNow))), 1, 0);
+      assertEquals ("[onEnvelopeStored " + SOURCE_ID + " 1 0 0]", aHandler.getEvents ().toString ());
+
+      // The report of the period is created: new items are late
+      assertTrue (aRunMgr.createRunIfAbsent (aPeriod, EPeppolReportType.TSR_V10, 1, false, "admin").isChanged ());
+      final CollectorRun aRun = aRunMgr.claimNextDueRun ("instance-a", Duration.ofMinutes (5), EnumSet.of (ERunState.PLANNED));
+      assertNotNull (aRun);
+      assertTrue (aRunMgr.setReportStored (aRun.getRunID (), "instance-a", ERunState.CREATED, "r1", 1, aNow, null)
+                         .isChanged ());
+
+      // One duplicate, two new items
+      _assertAccepted (_createService ().ingest (TOKEN,
+                                                 _envelope (SOURCE_ID,
+                                                            _item ("notify-1", aNow),
+                                                            _item ("notify-2", aNow),
+                                                            _item ("notify-3", aNow))),
+                       2,
+                       1);
+      assertEquals ("[onEnvelopeStored " + SOURCE_ID + " 1 0 0, onEnvelopeStored " + SOURCE_ID + " 2 1 0]",
+                    aHandler.getEvents ("onEnvelopeStored").toString ());
+      assertEquals ("[onLateItems " + sRun + " " + SOURCE_ID + " 2]", aHandler.getEvents ("onLateItems").toString ());
+    }
   }
 }

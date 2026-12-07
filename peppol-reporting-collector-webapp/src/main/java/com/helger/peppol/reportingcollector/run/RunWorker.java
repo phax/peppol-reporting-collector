@@ -41,6 +41,7 @@ import com.helger.peppol.reportingcollector.db.ISourceManager;
 import com.helger.peppol.reportingcollector.domain.CollectorRun;
 import com.helger.peppol.reportingcollector.domain.CollectorSource;
 import com.helger.peppol.reportingcollector.domain.ERunState;
+import com.helger.peppol.reportingcollector.notification.CollectorNotificationManager;
 import com.helger.peppol.reportingsupport.PeppolReportStoringResult;
 
 /**
@@ -154,7 +155,10 @@ public final class RunWorker
     return aRun.getReportType ().getID () + " " + aRun.getPeriod () + " generation " + aRun.getGeneration ();
   }
 
-  private void _stepFailed (@NonNull final CollectorRun aRun, @NonNull final String sError)
+  /**
+   * @return <code>true</code> if the failure was recorded, <code>false</code> if the lease was lost.
+   */
+  private boolean _stepFailed (@NonNull final CollectorRun aRun, @NonNull final String sError)
   {
     final Duration aDelay = getRetryDelay (aRun.getAttemptCount ());
     LOGGER.warn ("Run " +
@@ -166,7 +170,11 @@ public final class RunWorker
                  " - next attempt in " +
                  aDelay);
     if (m_aRunMgr.setStepFailed (aRun.getRunID (), m_sInstanceID, sError, aDelay).isUnchanged ())
+    {
       LOGGER.warn ("Run " + aRun.getRunID () + ": the lease was lost - the failure is not recorded");
+      return false;
+    }
+    return true;
   }
 
   @NonNull
@@ -216,7 +224,10 @@ public final class RunWorker
       {
         final String sMsg = "Run " + aRun.getRunID () + " (" + _getRunName (aRun) + "): " + sWarning;
         if (sBlockReason != null && CompletenessHelper.isBlockAnError (aRun, aNow))
+        {
           LOGGER.error (sMsg);
+          CollectorNotificationManager.getNotifier ().onRunBuildBlocked (aRun.getAsRunInfo (), sBlockReason);
+        }
         else
           LOGGER.warn (sMsg);
       }
@@ -227,6 +238,28 @@ public final class RunWorker
     if (m_aRunMgr.postpone (aRun.getRunID (), m_sInstanceID, GATE_RECHECK_DELAY).isUnchanged ())
       _lostLease (aRun, "the wait is not recorded");
     return false;
+  }
+
+  /**
+   * Every enabled source must have its own report creation switched off, otherwise OpenPeppol may
+   * receive two reports. The dashboard shows it all the time; here it is logged and notified when
+   * it matters, after a report was created.
+   */
+  private void _checkSourceChecklist (@NonNull final CollectorRun aRun)
+  {
+    for (final CollectorSource aSource : m_aSourceMgr.getAllSources ())
+      if (aSource.isEnabled () && !aSource.isOwnReportingOffConfirmed ())
+      {
+        LOGGER.error ("Run " +
+                      aRun.getRunID () +
+                      " (" +
+                      _getRunName (aRun) +
+                      "): nobody confirmed that the own report creation of the source '" +
+                      aSource.getSourceID () +
+                      "' is switched off - OpenPeppol may receive two reports");
+        CollectorNotificationManager.getNotifier ().onSourceChecklistNotConfirmed (aSource.getSourceID (),
+                                                                                  aRun.getAsRunInfo ());
+      }
   }
 
   private void _createReport (@NonNull final CollectorRun aRun)
@@ -281,6 +314,7 @@ public final class RunWorker
                                    sError).isChanged ())
     {
       if (eNewState == ERunState.INVALID)
+      {
         LOGGER.error ("Run " +
                       aRun.getRunID () +
                       " (" +
@@ -288,7 +322,10 @@ public final class RunWorker
                       "): the report '" +
                       aStoringResult.getReportID () +
                       "' is invalid and is never sent - create a new generation after fixing the cause");
+        CollectorNotificationManager.getNotifier ().onRunInvalid (aRun.getAsRunInfo (), sError);
+      }
       else
+      {
         LOGGER.info ("Run " +
                      aRun.getRunID () +
                      " (" +
@@ -298,6 +335,12 @@ public final class RunWorker
                      "' created from " +
                      aResult.getItemCount () +
                      " items");
+        CollectorNotificationManager.getLifecycle ()
+                                    .onReportCreated (aRun.getAsRunInfo (),
+                                                      aStoringResult.getReportID (),
+                                                      aResult.getItemCount ());
+        _checkSourceChecklist (aRun);
+      }
     }
     else
       LOGGER.warn ("Run " +
@@ -329,13 +372,23 @@ public final class RunWorker
     final ReportHandOverResult aResult = m_aHandOver.handOver (aRun, sMessageID);
     if (!aResult.isHandedOver ())
     {
-      _stepFailed (aRun, "The report was not handed over: " + aResult.getErrorText ());
+      final String sError = "The report was not handed over: " + aResult.getErrorText ();
+      if (_stepFailed (aRun, sError))
+      {
+        // Once, when the dashboard starts to show the alert: the first attempt starts in CREATED
+        final int nAlertAfter = m_aSettings.getSendingAlertAfter ();
+        final int nFailedAttempts = aRun.getAttemptCount () + 1;
+        if (nFailedAttempts >= nAlertAfter &&
+            (aRun.getAttemptCount () < nAlertAfter || aRun.getState () == ERunState.CREATED))
+          CollectorNotificationManager.getNotifier ().onHandOverFailing (aRun.getAsRunInfo (), nFailedAttempts, sError);
+      }
       return;
     }
 
     final Duration aStatusQueryDelay = m_aHandOver.isStatusQuerySupported () ? m_aStatusInterval : null;
     if (m_aRunMgr.setHandedOver (aRun.getRunID (), m_sInstanceID, aResult.getSendingReportID (), aStatusQueryDelay)
                  .isChanged ())
+    {
       LOGGER.info ("Run " +
                    aRun.getRunID () +
                    " (" +
@@ -345,6 +398,25 @@ public final class RunWorker
                    "' via the sending profile '" +
                    m_aHandOver.getProfileID () +
                    "'");
+      CollectorNotificationManager.getLifecycle ()
+                                  .onRunHandedOver (aRun.getAsRunInfo (), sMessageID, m_aHandOver.getProfileID ());
+
+      // ADR 0011: sent late, but the transmission is on record
+      final OffsetDateTime aNow = OffsetDateTime.ofInstant (m_aClock.instant (), ZoneOffset.UTC);
+      if (!RunPlanningHelper.isBeforeDeadline (aRun.getPeriod (), aNow))
+      {
+        LOGGER.warn ("Run " +
+                     aRun.getRunID () +
+                     " (" +
+                     _getRunName (aRun) +
+                     "): sent late - OpenPeppol does not process reports received after the end of day " +
+                     RunPlanningHelper.DEADLINE_DAY_OF_MONTH +
+                     " (UTC)");
+        CollectorNotificationManager.getNotifier ()
+                                    .onRunSentLate (aRun.getAsRunInfo (),
+                                                    RunPlanningHelper.getDeadlineEnd (aRun.getPeriod ()));
+      }
+    }
     else
       _lostLease (aRun, "the report was handed over with message ID '" + sMessageID + "', but this is not recorded");
   }
@@ -360,7 +432,10 @@ public final class RunWorker
                             RunPlanningHelper.DEADLINE_DAY_OF_MONTH +
                             " (UTC)";
       if (m_aRunMgr.setFailed (aRun.getRunID (), m_sInstanceID, sError).isChanged ())
+      {
         LOGGER.error ("Run " + aRun.getRunID () + " (" + _getRunName (aRun) + "): " + sError);
+        CollectorNotificationManager.getNotifier ().onRunFailed (aRun.getAsRunInfo (), sError);
+      }
       else
         _lostLease (aRun, "the refusal is not recorded");
       return;
@@ -516,6 +591,10 @@ public final class RunWorker
     {
       if (aStatus.getStatus () != aRun.getDeliveryStatus ())
       {
+        CollectorNotificationManager.getLifecycle ()
+                                    .onDeliveryStatusChanged (aRun.getAsRunInfo (),
+                                                              aStatus.getStatus (),
+                                                              aStatus.getRawValue ());
         final String sMsg = "Run " +
                             aRun.getRunID () +
                             " (" +
@@ -524,7 +603,10 @@ public final class RunWorker
                             aStatus.getStatus ().getID () +
                             (aStatus.getRawValue () != null ? " ('" + aStatus.getRawValue () + "')" : "");
         if (aStatus.getStatus () == EReportDeliveryStatus.FAILED)
+        {
           LOGGER.error (sMsg + " - the report was not delivered; decide whether to create a new generation");
+          CollectorNotificationManager.getNotifier ().onDeliveryFailed (aRun.getAsRunInfo (), aStatus.getRawValue ());
+        }
         else
           LOGGER.info (sMsg);
       }

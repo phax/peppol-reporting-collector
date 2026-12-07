@@ -44,6 +44,7 @@ public final class RunWorkerSettings
   private final Duration m_aStatusMaxAge;
   private final Duration m_aCompletenessMaxSilence;
   private final boolean m_bCompletenessBlock;
+  private final int m_nSendingAlertAfter;
 
   RunWorkerSettings (@NonNull final Builder aBuilder)
   {
@@ -61,7 +62,9 @@ public final class RunWorkerSettings
     m_aStatusInterval = aBuilder.m_aStatusInterval;
     m_aStatusMaxAge = aBuilder.m_aStatusMaxAge;
     m_aCompletenessMaxSilence = aBuilder.m_aCompletenessMaxSilence;
+    ValueEnforcer.isGT0 (aBuilder.m_nSendingAlertAfter, "SendingAlertAfter");
     m_bCompletenessBlock = aBuilder.m_bCompletenessBlock;
+    m_nSendingAlertAfter = aBuilder.m_nSendingAlertAfter;
   }
 
   /**
@@ -121,6 +124,15 @@ public final class RunWorkerSettings
     return m_bCompletenessBlock;
   }
 
+  /**
+   * @return The number of failed hand-over attempts after which the notification handlers are
+   *         told. Always &gt; 0.
+   */
+  public int getSendingAlertAfter ()
+  {
+    return m_nSendingAlertAfter;
+  }
+
   @Override
   public String toString ()
   {
@@ -130,6 +142,7 @@ public final class RunWorkerSettings
                                        .append ("StatusMaxAge", m_aStatusMaxAge)
                                        .append ("CompletenessMaxSilence", m_aCompletenessMaxSilence)
                                        .append ("CompletenessBlock", m_bCompletenessBlock)
+                                       .append ("SendingAlertAfter", m_nSendingAlertAfter)
                                        .getToString ();
   }
 
@@ -156,6 +169,7 @@ public final class RunWorkerSettings
     private Duration m_aStatusMaxAge = CollectorConfig.DEFAULT_SENDING_STATUS_MAX_AGE;
     private Duration m_aCompletenessMaxSilence = CollectorConfig.DEFAULT_COMPLETENESS_MAX_SILENCE;
     private boolean m_bCompletenessBlock = false;
+    private int m_nSendingAlertAfter = CollectorConfig.DEFAULT_SENDING_ALERT_AFTER;
 
     Builder ()
     {}
@@ -199,6 +213,13 @@ public final class RunWorkerSettings
     public Builder completenessBlock (final boolean b)
     {
       m_bCompletenessBlock = b;
+      return this;
+    }
+
+    @NonNull
+    public Builder sendingAlertAfter (final int n)
+    {
+      m_nSendingAlertAfter = n;
       return this;
     }
 

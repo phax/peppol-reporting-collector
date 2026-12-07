@@ -29,6 +29,7 @@ import com.helger.peppol.reportingcollector.api.CCollectorVersion;
 import com.helger.peppol.reportingcollector.config.CApp;
 import com.helger.peppol.reportingcollector.config.CollectorConfig;
 import com.helger.peppol.reportingcollector.db.CollectorDBManager;
+import com.helger.peppol.reportingcollector.notification.CollectorNotificationManager;
 import com.helger.peppol.reportingcollector.sending.CollectorSendingManager;
 import com.helger.peppol.reportingcollector.startup.CollectorStartupCheckRunner;
 import com.helger.peppol.reportingcollector.ui.pub.MenuPublic;
@@ -251,5 +252,8 @@ public final class AppWebAppListener extends WebAppListenerBootstrap
 
     // The sending profile reads its configuration (ADR 0017)
     CollectorSendingManager.getInstance ();
+
+    // The notification and lifecycle handlers of the extensions (ADR 0016)
+    CollectorNotificationManager.initSPI ();
   }
 }

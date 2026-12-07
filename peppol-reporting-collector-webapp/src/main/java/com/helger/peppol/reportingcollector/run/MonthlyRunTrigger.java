@@ -31,6 +31,7 @@ import com.helger.annotation.style.VisibleForTesting;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.peppol.reportingcollector.db.IRunManager;
 import com.helger.peppol.reportingcollector.domain.CollectorRun;
+import com.helger.peppol.reportingcollector.notification.CollectorNotificationManager;
 import com.helger.peppol.reportingsupport.EPeppolReportType;
 
 /**
@@ -134,6 +135,11 @@ public final class MonthlyRunTrigger
                      aPeriod +
                      " generation 1" +
                      (m_bHold ? " (hold: stops after the creation until an operator releases it)" : ""));
+        CollectorNotificationManager.notifyRunCreated (m_aRunMgr,
+                                                       aPeriod,
+                                                       eReportType,
+                                                       1,
+                                                       CollectorRun.CREATED_BY_SCHEDULER);
         ret++;
       }
     }
