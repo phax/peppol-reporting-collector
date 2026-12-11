@@ -25,7 +25,7 @@ import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.peppol.reporting.api.PeppolReportingHelper;
-import com.helger.peppol.reportingcollector.api.spi.CollectorStartupCheckError;
+import com.helger.peppol.reportingcollector.api.startup.CollectorStartupCheckError;
 import com.helger.peppol.reportingcollector.config.CollectorConfig;
 import com.helger.peppolid.IParticipantIdentifier;
 import com.helger.peppolid.factory.PeppolIdentifierFactory;

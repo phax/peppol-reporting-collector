@@ -20,7 +20,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.Nonempty;
-import com.helger.peppol.reportingcollector.api.spi.ReportDeliveryStatus;
+import com.helger.peppol.reportingcollector.api.sending.ReportDeliveryStatus;
 import com.helger.peppol.reportingcollector.domain.CollectorRun;
 
 /**

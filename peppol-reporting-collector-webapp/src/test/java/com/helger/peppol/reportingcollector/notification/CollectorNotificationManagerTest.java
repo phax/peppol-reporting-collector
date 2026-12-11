@@ -25,10 +25,10 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.helger.peppol.reportingcollector.api.spi.EReportDeliveryStatus;
-import com.helger.peppol.reportingcollector.api.spi.ICollectorLifecycleEventSPI;
-import com.helger.peppol.reportingcollector.api.spi.ICollectorNotificationHandlerSPI;
-import com.helger.peppol.reportingcollector.api.spi.ReportRunInfo;
+import com.helger.peppol.reportingcollector.api.notification.ICollectorLifecycleEventSPI;
+import com.helger.peppol.reportingcollector.api.notification.ICollectorNotificationHandlerSPI;
+import com.helger.peppol.reportingcollector.api.notification.ReportRunInfo;
+import com.helger.peppol.reportingcollector.api.sending.EReportDeliveryStatus;
 
 /**
  * Test class for class {@link CollectorNotificationManager} and its dispatchers.

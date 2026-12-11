@@ -26,8 +26,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.helger.base.enforce.ValueEnforcer;
-import com.helger.peppol.reportingcollector.api.spi.ICollectorNotificationHandlerSPI;
-import com.helger.peppol.reportingcollector.api.spi.ReportRunInfo;
+import com.helger.peppol.reportingcollector.api.notification.ICollectorNotificationHandlerSPI;
+import com.helger.peppol.reportingcollector.api.notification.ReportRunInfo;
 
 /**
  * Calls every registered {@link ICollectorNotificationHandlerSPI}. An exception of a handler is

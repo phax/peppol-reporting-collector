@@ -24,7 +24,7 @@ import org.jspecify.annotations.Nullable;
 import com.helger.annotation.Nonempty;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
-import com.helger.peppol.reportingcollector.api.spi.ReportDeliveryStatus;
+import com.helger.peppol.reportingcollector.api.sending.ReportDeliveryStatus;
 import com.helger.peppol.reportingcollector.domain.CollectorRun;
 
 /**

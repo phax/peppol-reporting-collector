@@ -20,8 +20,8 @@ import org.jspecify.annotations.NonNull;
 
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.style.IsSPIImplementation;
-import com.helger.peppol.reportingcollector.api.spi.IReportSendingProfile;
-import com.helger.peppol.reportingcollector.api.spi.IReportSendingProfileProviderSPI;
+import com.helger.peppol.reportingcollector.api.sending.IReportSendingProfile;
+import com.helger.peppol.reportingcollector.api.sending.IReportSendingProfileProviderSPI;
 
 /**
  * Provides the built-in sending profile <code>phoss-ap</code> (ADR 0009).

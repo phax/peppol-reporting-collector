@@ -27,7 +27,7 @@ import com.helger.annotation.concurrent.Immutable;
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
-import com.helger.peppol.reportingcollector.api.spi.ICollectorStartupCheckSPI;
+import com.helger.peppol.reportingcollector.api.startup.ICollectorStartupCheckSPI;
 
 /**
  * Provides all startup checks: the ones loaded via {@link ServiceLoader} (built-in ones are

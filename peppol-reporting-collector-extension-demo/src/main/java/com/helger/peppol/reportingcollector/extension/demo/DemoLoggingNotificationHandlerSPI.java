@@ -24,8 +24,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.helger.annotation.style.IsSPIImplementation;
-import com.helger.peppol.reportingcollector.api.spi.ICollectorNotificationHandlerSPI;
-import com.helger.peppol.reportingcollector.api.spi.ReportRunInfo;
+import com.helger.peppol.reportingcollector.api.notification.ICollectorNotificationHandlerSPI;
+import com.helger.peppol.reportingcollector.api.notification.ReportRunInfo;
 
 /**
  * Demo implementation of {@link ICollectorNotificationHandlerSPI} that only logs. A real handler

@@ -30,8 +30,8 @@ import com.helger.annotation.Nonempty;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.diagnostics.error.list.ErrorList;
-import com.helger.peppol.reportingcollector.api.spi.IReportSendingProfile;
-import com.helger.peppol.reportingcollector.api.spi.IReportSendingProfileProviderSPI;
+import com.helger.peppol.reportingcollector.api.sending.IReportSendingProfile;
+import com.helger.peppol.reportingcollector.api.sending.IReportSendingProfileProviderSPI;
 import com.helger.peppol.reportingcollector.sending.phossap.PhossAPSendingProfileProviderSPI;
 
 /**

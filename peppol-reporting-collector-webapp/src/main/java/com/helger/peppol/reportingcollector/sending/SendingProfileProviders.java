@@ -31,8 +31,8 @@ import com.helger.base.string.StringImplode;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.diagnostics.error.list.ErrorList;
-import com.helger.peppol.reportingcollector.api.spi.CollectorStartupCheckError;
-import com.helger.peppol.reportingcollector.api.spi.IReportSendingProfileProviderSPI;
+import com.helger.peppol.reportingcollector.api.sending.IReportSendingProfileProviderSPI;
+import com.helger.peppol.reportingcollector.api.startup.CollectorStartupCheckError;
 
 /**
  * Finds the sending profile providers registered via {@link ServiceLoader}: the built-in ones and

@@ -48,11 +48,11 @@ import com.helger.httpclient.HttpClientSettingsConfig;
 import com.helger.json.IJsonObject;
 import com.helger.json.serialize.JsonReader;
 import com.helger.peppol.reportingcollector.api.CCollectorVersion;
-import com.helger.peppol.reportingcollector.api.spi.EReportDeliveryStatus;
-import com.helger.peppol.reportingcollector.api.spi.IReportSendingProfile;
-import com.helger.peppol.reportingcollector.api.spi.ReportDeliveryStatus;
-import com.helger.peppol.reportingcollector.api.spi.ReportSendingResult;
-import com.helger.peppol.reportingcollector.api.spi.ReportToSend;
+import com.helger.peppol.reportingcollector.api.sending.EReportDeliveryStatus;
+import com.helger.peppol.reportingcollector.api.sending.IReportSendingProfile;
+import com.helger.peppol.reportingcollector.api.sending.ReportDeliveryStatus;
+import com.helger.peppol.reportingcollector.api.sending.ReportSendingResult;
+import com.helger.peppol.reportingcollector.api.sending.ReportToSend;
 
 /**
  * The built-in sending profile <code>phoss-ap</code> (ADR 0009): the report is submitted to the

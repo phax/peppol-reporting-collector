@@ -23,8 +23,8 @@ import com.helger.annotation.style.IsSPIImplementation;
 import com.helger.base.string.StringHelper;
 import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.peppol.reporting.api.envelope.PeppolReportingEnvelope;
-import com.helger.peppol.reportingcollector.api.spi.CollectorStartupCheckError;
-import com.helger.peppol.reportingcollector.api.spi.ICollectorStartupCheckSPI;
+import com.helger.peppol.reportingcollector.api.startup.CollectorStartupCheckError;
+import com.helger.peppol.reportingcollector.api.startup.ICollectorStartupCheckSPI;
 import com.helger.peppol.reportingcollector.config.CollectorConfig;
 
 /**

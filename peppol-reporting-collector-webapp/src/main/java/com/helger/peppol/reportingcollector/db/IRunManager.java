@@ -28,7 +28,7 @@ import com.helger.annotation.Nonempty;
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.base.state.EChange;
 import com.helger.collection.commons.ICommonsList;
-import com.helger.peppol.reportingcollector.api.spi.EReportDeliveryStatus;
+import com.helger.peppol.reportingcollector.api.sending.EReportDeliveryStatus;
 import com.helger.peppol.reportingcollector.domain.CollectorRun;
 import com.helger.peppol.reportingcollector.domain.ERunState;
 import com.helger.peppol.reportingsupport.EPeppolReportType;

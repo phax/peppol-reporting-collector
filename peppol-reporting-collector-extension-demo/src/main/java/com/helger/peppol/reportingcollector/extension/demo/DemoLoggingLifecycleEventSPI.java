@@ -22,9 +22,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.helger.annotation.style.IsSPIImplementation;
-import com.helger.peppol.reportingcollector.api.spi.EReportDeliveryStatus;
-import com.helger.peppol.reportingcollector.api.spi.ICollectorLifecycleEventSPI;
-import com.helger.peppol.reportingcollector.api.spi.ReportRunInfo;
+import com.helger.peppol.reportingcollector.api.notification.ICollectorLifecycleEventSPI;
+import com.helger.peppol.reportingcollector.api.notification.ReportRunInfo;
+import com.helger.peppol.reportingcollector.api.sending.EReportDeliveryStatus;
 
 /**
  * Demo implementation of {@link ICollectorLifecycleEventSPI} that only logs.

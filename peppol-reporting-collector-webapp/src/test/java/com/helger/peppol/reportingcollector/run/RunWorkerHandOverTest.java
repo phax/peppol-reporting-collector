@@ -33,8 +33,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.helger.peppol.reportingcollector.api.spi.EReportDeliveryStatus;
-import com.helger.peppol.reportingcollector.api.spi.ReportDeliveryStatus;
+import com.helger.peppol.reportingcollector.api.sending.EReportDeliveryStatus;
+import com.helger.peppol.reportingcollector.api.sending.ReportDeliveryStatus;
 import com.helger.peppol.reportingcollector.db.IRunManager;
 import com.helger.peppol.reportingcollector.db.jdbc.MutableClock;
 import com.helger.peppol.reportingcollector.db.jdbc.TestDatabase;

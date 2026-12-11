@@ -22,8 +22,8 @@ import org.slf4j.LoggerFactory;
 
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.style.IsSPIImplementation;
-import com.helger.peppol.reportingcollector.api.spi.IReportSendingProfile;
-import com.helger.peppol.reportingcollector.api.spi.IReportSendingProfileProviderSPI;
+import com.helger.peppol.reportingcollector.api.sending.IReportSendingProfile;
+import com.helger.peppol.reportingcollector.api.sending.IReportSendingProfileProviderSPI;
 
 /**
  * Demo implementation of {@link IReportSendingProfileProviderSPI}: provides the sending profile

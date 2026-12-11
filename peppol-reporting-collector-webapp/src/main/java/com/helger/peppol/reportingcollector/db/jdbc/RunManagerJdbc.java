@@ -36,7 +36,7 @@ import com.helger.db.api.EDatabaseSystemType;
 import com.helger.db.jdbc.callback.ConstantPreparedStatementDataProvider;
 import com.helger.db.jdbc.executor.DBExecutor;
 import com.helger.db.jdbc.executor.DBResultRow;
-import com.helger.peppol.reportingcollector.api.spi.EReportDeliveryStatus;
+import com.helger.peppol.reportingcollector.api.sending.EReportDeliveryStatus;
 import com.helger.peppol.reportingcollector.db.IRunManager;
 import com.helger.peppol.reportingcollector.domain.CollectorRun;
 import com.helger.peppol.reportingcollector.domain.ERunState;

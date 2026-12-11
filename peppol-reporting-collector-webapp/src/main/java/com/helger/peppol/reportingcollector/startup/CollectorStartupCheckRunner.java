@@ -28,8 +28,8 @@ import com.helger.base.exception.InitializationException;
 import com.helger.diagnostics.error.IError;
 import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.diagnostics.error.list.IErrorList;
-import com.helger.peppol.reportingcollector.api.spi.CollectorStartupCheckError;
-import com.helger.peppol.reportingcollector.api.spi.ICollectorStartupCheckSPI;
+import com.helger.peppol.reportingcollector.api.startup.CollectorStartupCheckError;
+import com.helger.peppol.reportingcollector.api.startup.ICollectorStartupCheckSPI;
 
 /**
  * Runs the startup checks and aborts the start if one of them reports an error.

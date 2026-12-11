@@ -24,10 +24,10 @@ import org.slf4j.LoggerFactory;
 import com.helger.annotation.Nonempty;
 import com.helger.base.state.ESuccess;
 import com.helger.config.fallback.IConfigWithFallback;
-import com.helger.peppol.reportingcollector.api.spi.IReportSendingProfile;
-import com.helger.peppol.reportingcollector.api.spi.ReportDeliveryStatus;
-import com.helger.peppol.reportingcollector.api.spi.ReportSendingResult;
-import com.helger.peppol.reportingcollector.api.spi.ReportToSend;
+import com.helger.peppol.reportingcollector.api.sending.IReportSendingProfile;
+import com.helger.peppol.reportingcollector.api.sending.ReportDeliveryStatus;
+import com.helger.peppol.reportingcollector.api.sending.ReportSendingResult;
+import com.helger.peppol.reportingcollector.api.sending.ReportToSend;
 
 /**
  * Demo sending profile: it only logs the report instead of sending it, and reports it as handed

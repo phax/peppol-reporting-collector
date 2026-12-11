@@ -23,10 +23,10 @@ import org.jspecify.annotations.Nullable;
 
 import com.helger.collection.commons.CommonsCopyOnWriteArrayList;
 import com.helger.collection.commons.ICommonsList;
-import com.helger.peppol.reportingcollector.api.spi.EReportDeliveryStatus;
-import com.helger.peppol.reportingcollector.api.spi.ICollectorLifecycleEventSPI;
-import com.helger.peppol.reportingcollector.api.spi.ICollectorNotificationHandlerSPI;
-import com.helger.peppol.reportingcollector.api.spi.ReportRunInfo;
+import com.helger.peppol.reportingcollector.api.notification.ICollectorLifecycleEventSPI;
+import com.helger.peppol.reportingcollector.api.notification.ICollectorNotificationHandlerSPI;
+import com.helger.peppol.reportingcollector.api.notification.ReportRunInfo;
+import com.helger.peppol.reportingcollector.api.sending.EReportDeliveryStatus;
 
 /**
  * Records every callback as a short text, e.g. <code>onRunInvalid tsr10 2026-11 1</code>. Use

@@ -26,8 +26,8 @@ import org.slf4j.LoggerFactory;
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.style.IsSPIImplementation;
 import com.helger.diagnostics.error.list.ErrorList;
-import com.helger.peppol.reportingcollector.api.spi.CollectorStartupCheckError;
-import com.helger.peppol.reportingcollector.api.spi.ICollectorStartupCheckSPI;
+import com.helger.peppol.reportingcollector.api.startup.CollectorStartupCheckError;
+import com.helger.peppol.reportingcollector.api.startup.ICollectorStartupCheckSPI;
 
 /**
  * Demo implementation of {@link ICollectorStartupCheckSPI}. It emits a warning if the default

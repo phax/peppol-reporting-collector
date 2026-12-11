@@ -27,8 +27,8 @@ import com.helger.base.builder.IBuilder;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.id.IHasID;
 import com.helger.base.tostring.ToStringGenerator;
-import com.helger.peppol.reportingcollector.api.spi.EReportDeliveryStatus;
-import com.helger.peppol.reportingcollector.api.spi.ReportRunInfo;
+import com.helger.peppol.reportingcollector.api.notification.ReportRunInfo;
+import com.helger.peppol.reportingcollector.api.sending.EReportDeliveryStatus;
 import com.helger.peppol.reportingsupport.EPeppolReportType;
 
 /**

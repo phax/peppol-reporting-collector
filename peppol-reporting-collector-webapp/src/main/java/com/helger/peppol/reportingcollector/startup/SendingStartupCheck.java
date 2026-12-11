@@ -21,7 +21,7 @@ import org.jspecify.annotations.NonNull;
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.style.IsSPIImplementation;
 import com.helger.diagnostics.error.list.ErrorList;
-import com.helger.peppol.reportingcollector.api.spi.ICollectorStartupCheckSPI;
+import com.helger.peppol.reportingcollector.api.startup.ICollectorStartupCheckSPI;
 import com.helger.peppol.reportingcollector.config.CollectorConfig;
 import com.helger.peppol.reportingcollector.sending.ReportSendingParties;
 import com.helger.peppol.reportingcollector.sending.SendingProfileProviders;

@@ -14,13 +14,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.helger.peppol.reportingcollector.api.spi;
+package com.helger.peppol.reportingcollector.api.notification;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.Nonnegative;
 import com.helger.annotation.style.IsSPIInterface;
+import com.helger.peppol.reportingcollector.api.sending.EReportDeliveryStatus;
 
 /**
  * SPI interface for being notified about the positive events of the collector: envelopes stored,
