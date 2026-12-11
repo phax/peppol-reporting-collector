@@ -20,6 +20,7 @@ import org.jspecify.annotations.NonNull;
 
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.style.IsSPIInterface;
+import com.helger.annotation.style.ReturnsMutableObject;
 
 /**
  * SPI that provides a sending profile (ADR 0017). Exactly one profile is used per deployment: the
@@ -44,5 +45,6 @@ public interface IReportSendingProfileProviderSPI
    * @return A new, not yet initialised sending profile. Never <code>null</code>.
    */
   @NonNull
+  @ReturnsMutableObject
   IReportSendingProfile createSendingProfile ();
 }

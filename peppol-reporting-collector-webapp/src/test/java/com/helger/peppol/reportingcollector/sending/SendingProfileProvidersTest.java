@@ -27,6 +27,7 @@ import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
 import com.helger.annotation.Nonempty;
+import com.helger.annotation.style.UnsupportedOperation;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.diagnostics.error.list.ErrorList;
@@ -58,6 +59,7 @@ public final class SendingProfileProvidersTest
     }
 
     @NonNull
+    @UnsupportedOperation
     public IReportSendingProfile createSendingProfile ()
     {
       throw new UnsupportedOperationException ();
@@ -69,9 +71,9 @@ public final class SendingProfileProvidersTest
   {
     final ErrorList aErrors = new ErrorList ();
     final IReportSendingProfileProviderSPI aProvider = SendingProfileProviders.findProvider (SendingProfileProviders.getAllProviders (),
-                                                                                            "phoss-ap",
-                                                                                            "sending",
-                                                                                            aErrors);
+                                                                                             "phoss-ap",
+                                                                                             "sending",
+                                                                                             aErrors);
     assertTrue (aErrors.isEmpty ());
     assertTrue (aProvider instanceof PhossAPSendingProfileProviderSPI);
   }
@@ -81,8 +83,8 @@ public final class SendingProfileProvidersTest
   {
     final TestProvider aA = new TestProvider ("a");
     final ICommonsList <IReportSendingProfileProviderSPI> aProviders = new CommonsArrayList <> (aA,
-                                                                                               new TestProvider ("b"),
-                                                                                               new TestProvider ("b"));
+                                                                                                new TestProvider ("b"),
+                                                                                                new TestProvider ("b"));
     ErrorList aErrors = new ErrorList ();
     assertSame (aA, SendingProfileProviders.findProvider (aProviders, "a", "sending", aErrors));
     assertTrue (aErrors.isEmpty ());
@@ -95,7 +97,9 @@ public final class SendingProfileProvidersTest
 
     aErrors = new ErrorList ();
     assertNull (SendingProfileProviders.findProvider (aProviders, "b", "sending", aErrors));
-    assertTrue (aErrors.getFirstOrNull ().getErrorText (Locale.ROOT).startsWith ("The sending profile ID 'b' is used by 2 providers: "));
+    assertTrue (aErrors.getFirstOrNull ()
+                       .getErrorText (Locale.ROOT)
+                       .startsWith ("The sending profile ID 'b' is used by 2 providers: "));
 
     aErrors = new ErrorList ();
     assertNull (SendingProfileProviders.findProvider (new CommonsArrayList <> (), "a", "sending", aErrors));

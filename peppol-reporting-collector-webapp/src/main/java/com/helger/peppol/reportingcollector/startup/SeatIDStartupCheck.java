@@ -26,6 +26,7 @@ import com.helger.peppol.reporting.api.envelope.PeppolReportingEnvelope;
 import com.helger.peppol.reportingcollector.api.startup.CollectorStartupCheckError;
 import com.helger.peppol.reportingcollector.api.startup.ICollectorStartupCheckSPI;
 import com.helger.peppol.reportingcollector.config.CollectorConfig;
+import com.helger.peppolid.peppol.spis.SPIDHelper;
 
 /**
  * Built-in startup check: the Seat ID of the deployment is configured (ADR 0003). Registered via
@@ -59,5 +60,8 @@ public final class SeatIDStartupCheck implements ICollectorStartupCheckSPI
                                                                     "' is longer than " +
                                                                     PeppolReportingEnvelope.MAX_LEN_SEAT_ID +
                                                                     " characters"));
+      else
+        if (!SPIDHelper.isValidSeatID (sSeatID))
+          aErrors.add (CollectorStartupCheckError.create (CHECK_NAME, "The Seat ID '" + sSeatID + "' is invalid"));
   }
 }

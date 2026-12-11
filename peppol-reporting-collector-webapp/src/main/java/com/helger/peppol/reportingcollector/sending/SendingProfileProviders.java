@@ -108,6 +108,7 @@ public final class SendingProfileProviders
                                                                                                                    aAllIDs))));
       return null;
     }
+
     if (aMatching.size () > 1)
     {
       aErrors.add (CollectorStartupCheckError.create (sCheckName,
@@ -122,6 +123,7 @@ public final class SendingProfileProviders
                                                                                                          .getName ())));
       return null;
     }
+
     return aMatching.getFirstOrNull ();
   }
 }

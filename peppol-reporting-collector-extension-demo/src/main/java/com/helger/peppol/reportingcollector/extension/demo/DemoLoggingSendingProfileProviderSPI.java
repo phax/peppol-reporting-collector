@@ -22,6 +22,7 @@ import org.slf4j.LoggerFactory;
 
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.style.IsSPIImplementation;
+import com.helger.annotation.style.ReturnsMutableObject;
 import com.helger.peppol.reportingcollector.api.sending.IReportSendingProfile;
 import com.helger.peppol.reportingcollector.api.sending.IReportSendingProfileProviderSPI;
 
@@ -54,6 +55,7 @@ public final class DemoLoggingSendingProfileProviderSPI implements IReportSendin
   }
 
   @NonNull
+  @ReturnsMutableObject
   public IReportSendingProfile createSendingProfile ()
   {
     return new DemoLoggingSendingProfile ();

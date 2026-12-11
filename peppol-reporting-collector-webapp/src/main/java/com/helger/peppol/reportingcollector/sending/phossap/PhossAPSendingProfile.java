@@ -42,6 +42,7 @@ import com.helger.base.state.ESuccess;
 import com.helger.base.string.StringHelper;
 import com.helger.base.url.URLHelper;
 import com.helger.config.fallback.IConfigWithFallback;
+import com.helger.http.CHttp;
 import com.helger.httpclient.HttpClientManager;
 import com.helger.httpclient.HttpClientSettings;
 import com.helger.httpclient.HttpClientSettingsConfig;
@@ -179,7 +180,10 @@ public final class PhossAPSendingProfile implements IReportSendingProfile
     final HttpClientResponseHandler <HttpAnswer> aHandler = aResponse -> {
       final HttpEntity aEntity = aResponse.getEntity ();
       // Limited, so that a misbehaving AP cannot exhaust the memory
-      final String sBody = aEntity == null ? "" : EntityUtils.toString (aEntity, StandardCharsets.UTF_8, MAX_RESPONSE_LENGTH);
+      final String sBody = aEntity == null ? ""
+                                           : EntityUtils.toString (aEntity,
+                                                                   StandardCharsets.UTF_8,
+                                                                   MAX_RESPONSE_LENGTH);
       return new HttpAnswer (aResponse.getCode (), sBody);
     };
     try (final HttpClientManager aHttpClientMgr = HttpClientManager.create (m_aHCS))
@@ -250,11 +254,11 @@ public final class PhossAPSendingProfile implements IReportSendingProfile
 
     switch (aAnswer.code ())
     {
-      case 200:
+      case CHttp.HTTP_OK:
         LOGGER.info ("The phoss AP sent the report with SBDH instance ID '" + aReport.getMessageID () + "'");
         return ReportSendingResult.handedOver (StringHelper.isNotEmpty (aAnswer.body ()) ? aAnswer.body ()
                                                                                          : "HTTP 200");
-      case 422:
+      case CHttp.HTTP_UNPROCESSABLE_CONTENT:
         if (isSendingReport (aAnswer.body ()))
         {
           // Stored in the AP, which retries on its own
@@ -289,6 +293,7 @@ public final class PhossAPSendingProfile implements IReportSendingProfile
   {
     if (sStatus == null)
       return EReportDeliveryStatus.UNKNOWN;
+
     return switch (sStatus)
     {
       case "sent" -> EReportDeliveryStatus.SENT;
@@ -323,19 +328,23 @@ public final class PhossAPSendingProfile implements IReportSendingProfile
 
     switch (aAnswer.code ())
     {
-      case 200:
+      case CHttp.HTTP_OK:
       {
         final IJsonObject aJson = JsonReader.builder ().source (aAnswer.body ()).readAsObject ();
         final String sStatus = aJson == null ? null : aJson.getAsString ("status");
         final EReportDeliveryStatus eStatus = getMappedStatus (sStatus);
         if (eStatus == EReportDeliveryStatus.UNKNOWN)
-          LOGGER.warn ("The phoss AP answered the unknown status '" + sStatus + "' for SBDH instance ID '" + sMessageID + "'");
+          LOGGER.warn ("The phoss AP answered the unknown status '" +
+                       sStatus +
+                       "' for SBDH instance ID '" +
+                       sMessageID +
+                       "'");
         return new ReportDeliveryStatus (eStatus,
                                          sStatus == null ? null
                                                          : StringHelper.getCutAfterLength (sStatus,
                                                                                            ReportDeliveryStatus.MAX_LEN_RAW_VALUE));
       }
-      case 404:
+      case CHttp.HTTP_NOT_FOUND:
         LOGGER.warn ("The phoss AP does not know the SBDH instance ID '" + sMessageID + "'");
         return new ReportDeliveryStatus (EReportDeliveryStatus.UNKNOWN, null);
       default:

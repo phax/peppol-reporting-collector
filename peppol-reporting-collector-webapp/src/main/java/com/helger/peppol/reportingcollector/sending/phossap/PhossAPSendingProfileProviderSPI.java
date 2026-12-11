@@ -20,6 +20,7 @@ import org.jspecify.annotations.NonNull;
 
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.style.IsSPIImplementation;
+import com.helger.annotation.style.ReturnsMutableObject;
 import com.helger.peppol.reportingcollector.api.sending.IReportSendingProfile;
 import com.helger.peppol.reportingcollector.api.sending.IReportSendingProfileProviderSPI;
 
@@ -42,6 +43,7 @@ public final class PhossAPSendingProfileProviderSPI implements IReportSendingPro
   }
 
   @NonNull
+  @ReturnsMutableObject
   public IReportSendingProfile createSendingProfile ()
   {
     return new PhossAPSendingProfile ();
