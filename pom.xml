@@ -68,7 +68,7 @@
     <spring-boot.version>4.2.0</spring-boot.version>
     <jaxb-impl.version>4.0.9</jaxb-impl.version>
 
-    <ph-commons.version>12.9.0</ph-commons.version>
+    <ph-commons.version>12.9.2</ph-commons.version>
     <ph-web.version>11.5.2</ph-web.version>
     <!-- Snapshot: the version peppol-ap-support 3.0.0 is built with -->
     <ph-db.version>8.5.5-SNAPSHOT</ph-db.version>

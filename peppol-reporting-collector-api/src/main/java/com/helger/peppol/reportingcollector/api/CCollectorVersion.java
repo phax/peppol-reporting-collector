@@ -16,13 +16,8 @@
  */
 package com.helger.peppol.reportingcollector.api;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import com.helger.annotation.concurrent.Immutable;
-import com.helger.base.rt.NonBlockingProperties;
-import com.helger.base.rt.PropertiesHelper;
-import com.helger.io.resource.ClassPathResource;
+import com.helger.base.version.BuildVersionInfo;
 
 /**
  * The version of the collector, as written into
@@ -39,31 +34,12 @@ public final class CCollectorVersion
   /** Build timestamp - from properties file */
   public static final String BUILD_TIMESTAMP;
 
-  private static final Logger LOGGER = LoggerFactory.getLogger (CCollectorVersion.class);
-
   static
   {
-    String sProjectVersion = null;
-    String sProjectTimestamp = null;
-    final NonBlockingProperties aProps = PropertiesHelper.loadProperties (ClassPathResource.getInputStream ("peppol-reporting-collector-version.properties",
-                                                                                                            CCollectorVersion.class.getClassLoader ()));
-    if (aProps != null)
-    {
-      sProjectVersion = aProps.get ("version");
-      sProjectTimestamp = aProps.get ("timestamp");
-    }
-    if (sProjectVersion == null)
-    {
-      sProjectVersion = "undefined";
-      LOGGER.error ("Failed to load the peppol-reporting-collector version number. If that happens during development, please rebuild the project.");
-    }
-    BUILD_VERSION = sProjectVersion;
-    if (sProjectTimestamp == null)
-    {
-      sProjectTimestamp = "undefined";
-      LOGGER.error ("Failed to load the peppol-reporting-collector build timestamp. If that happens during development, please rebuild the project.");
-    }
-    BUILD_TIMESTAMP = sProjectTimestamp;
+    final BuildVersionInfo aInfo = BuildVersionInfo.readFromClassPath (CCollectorVersion.class,
+                                                                       "peppol-reporting-collector-version.properties");
+    BUILD_VERSION = aInfo.getVersion ();
+    BUILD_TIMESTAMP = aInfo.getTimestamp ();
   }
 
   private CCollectorVersion ()
