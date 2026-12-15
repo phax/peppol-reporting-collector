@@ -44,7 +44,17 @@ JAR_ONLY=false
 echo "==> Building peppol-reporting-collector-extension-demo jar"
 mvn -f "${REPO_ROOT}/pom.xml" -pl peppol-reporting-collector-extension-demo -am -DskipTests clean package
 
-JAR="$(ls "${MODULE_DIR}"/target/peppol-reporting-collector-extension-demo-*.jar | grep -v -e '-sources' -e '-javadoc' | head -n 1)"
+JAR=""
+for CANDIDATE in "${MODULE_DIR}"/target/peppol-reporting-collector-extension-demo-*.jar; do
+  case "${CANDIDATE}" in
+    *-sources.jar|*-javadoc.jar) ;;
+    *) [ -f "${CANDIDATE}" ] && JAR="${CANDIDATE}" && break ;;
+  esac
+done
+if [ -z "${JAR}" ]; then
+  echo "==> No extension jar found in ${MODULE_DIR}/target" >&2
+  exit 1
+fi
 echo "==> Built extension jar: ${JAR}"
 
 if [ "${JAR_ONLY}" = true ]; then
