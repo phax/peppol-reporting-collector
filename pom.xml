@@ -66,18 +66,18 @@
     <java.version>21</java.version>
 
     <spring-boot.version>4.2.0</spring-boot.version>
-    <jaxb-impl.version>4.0.9</jaxb-impl.version>
+    <jaxb-impl.version>4.0.10</jaxb-impl.version>
 
-    <ph-commons.version>12.9.2</ph-commons.version>
+    <ph-commons.version>12.9.3</ph-commons.version>
     <ph-web.version>11.5.2</ph-web.version>
     <!-- Snapshot: the version peppol-ap-support 3.0.0 is built with -->
     <ph-db.version>8.5.5-SNAPSHOT</ph-db.version>
-    <ph-oton.version>10.9.0</ph-oton.version>
-    <ph-oton-bootstrap5.version>1.0.4</ph-oton-bootstrap5.version>
-    <peppol-commons.version>13.4.0</peppol-commons.version>
+    <ph-oton.version>10.10.0</ph-oton.version>
+    <ph-oton-bootstrap5.version>1.0.5</ph-oton-bootstrap5.version>
+    <peppol-commons.version>13.4.1</peppol-commons.version>
     <!-- Snapshots until released: 5.0.1 for the shared MongoDB client and the smaller EUSR heap,
          3.0.0 for the result types with storage IDs and reports of 100 MB and more -->
-    <peppol-reporting.version>5.0.1-SNAPSHOT</peppol-reporting.version>
+    <peppol-reporting.version>5.1.0-SNAPSHOT</peppol-reporting.version>
     <peppol-ap-support.version>3.0.0-SNAPSHOT</peppol-ap-support.version>
 
     <!-- The version of phoss AP -->
